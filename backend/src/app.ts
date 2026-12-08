@@ -21,7 +21,9 @@ import authRoutes from './routes/auth.js';
 import { commentRoutes, nestedCommentRoutes } from './routes/comments.js';
 import { documentRoutes, nestedDocumentRoutes } from './routes/documents.js';
 import { nestedProgramRoutes, programRoutes } from './routes/programs.js';
+import searchRoutes from './routes/search.js';
 import settingsRoutes from './routes/settings.js';
+import tagRoutes from './routes/tags.js';
 import universityRoutes from './routes/universities.js';
 import { SecretBox } from './services/crypto.js';
 import { runReminderCheck } from './services/reminders.js';
@@ -151,6 +153,8 @@ export async function buildApp({ env, prisma, telegram, logger }: BuildAppOption
         { name: 'applications' },
         { name: 'comments' },
         { name: 'documents' },
+        { name: 'tags' },
+        { name: 'search' },
         { name: 'settings' },
         { name: 'system' },
       ],
@@ -188,6 +192,8 @@ export async function buildApp({ env, prisma, telegram, logger }: BuildAppOption
       await api.register(commentRoutes, { prefix: '/comments' });
       await api.register(documentRoutes, { prefix: '/documents' });
       await api.register(settingsRoutes, { prefix: '/settings' });
+      await api.register(tagRoutes, { prefix: '/tags' });
+      await api.register(searchRoutes, { prefix: '/search' });
     },
     { prefix: '/api' },
   );

@@ -1,6 +1,8 @@
-import { BookOpen, GraduationCap, LayoutDashboard, LogOut, Settings } from 'lucide-react';
+import { BookOpen, GraduationCap, LayoutDashboard, LogOut, Search, Settings } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useLogout, useMe } from '@/api/hooks';
+import { CommandPalette, isMac } from '@/components/command-palette';
 import { cn } from '@/lib/utils';
 
 const nav = [
@@ -13,6 +15,19 @@ export function AppLayout() {
   const { data: user } = useMe();
   const logout = useLogout();
   const navigate = useNavigate();
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  // ⌘K / Ctrl+K opens global search from anywhere.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((o) => !o);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   return (
     <div className="min-h-screen">
@@ -43,6 +58,18 @@ export function AppLayout() {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              className="flex h-8 items-center gap-2 rounded-md border border-zinc-200 bg-white px-2.5 text-sm text-zinc-500 shadow-sm hover:border-zinc-300 hover:text-zinc-900 md:w-56"
+              aria-label="Search"
+            >
+              <Search className="h-4 w-4" />
+              <span className="hidden flex-1 text-left md:inline">Search…</span>
+              <kbd className="hidden rounded border border-zinc-200 px-1 text-[10px] md:inline">
+                {isMac() ? '⌘K' : 'Ctrl K'}
+              </kbd>
+            </button>
             <div className="hidden text-right text-xs leading-tight sm:block">
               <div className="font-medium text-zinc-900">{user?.name}</div>
               <div className="text-zinc-500">{user?.email}</div>
@@ -59,6 +86,7 @@ export function AppLayout() {
           </div>
         </div>
       </header>
+      <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} />
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
         <Outlet />
       </main>

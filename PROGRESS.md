@@ -7,6 +7,7 @@ Legend: `[x]` done · `[ ]` to do
 ## Baseline
 
 - [x] v1 committed and pushed to `main` (`2916f8f`)
+- [x] Phase 1 merged into `main` (`e54e725`)
 
 ## Phase 1: Telegram deadline notifications (branch `phase-1-telegram`)
 
@@ -39,11 +40,28 @@ Legend: `[x]` done · `[ ]` to do
 Verified: 60 backend tests pass, of which 40 are new. On the running Docker stack the migration applied over existing data, the scheduler started, and the real Telegram API's error for an invalid token reaches the UI as a clear message. The user confirmed that a real test message was delivered to Telegram.
 
 
-## Phase 2: Status history, tags, global search
+## Phase 2: Status history, tags, global search (branch `phase-2-history-tags-search`)
 
-- [ ] `Comment.isSystem` and an automatic status-change entry (+ optional Telegram message)
-- [ ] Tags (many-to-many with Application), dashboard filter
-- [ ] `GET /api/search` and a ⌘K command palette
+### Decisions
+
+- **Status history:** every status change, whether from the status menu, the funnel or a drag on the board, writes a system comment such as "Status changed from Preparing to Applied". It is written in the same transaction as the update. System comments cannot be edited but can be deleted.
+- **Telegram on status change:** sent when `notifyOnStatusChange` is on. It is sent without making the API wait, and failures are only logged. The toggle appears in Settings now.
+- **Tags:** each user has their own tags, with names unique per user and colours from a fixed palette. Tags and applications are many-to-many. They are set on an application through `PATCH /applications/:id { tagIds }`. The dashboard filter matches applications with *any* of the selected tags.
+- **Search:** `GET /api/search?q=` needs at least 2 characters. It does a case-insensitive substring match across universities (name, city, country, notes), programs, applications, comments and document file names. It returns up to 5 results per group, each with a short snippet, and every query is scoped to the user.
+- **Command palette:** opened with ⌘K / Ctrl+K or the search button in the navbar. Results are debounced, navigated with ↑/↓, opened with Enter and closed with Esc. Comment results open the application with that comment highlighted.
+- **Housekeeping:** deleting an application also deletes its reminder log rows (left over from Phase 1).
+
+### Tasks
+
+- [x] Prisma: `Comment.isSystem`, `Tag` + many-to-many with `Application`, migration
+- [x] Automatic status-change system comment + optional Telegram message; system comments read-only
+- [x] Settings toggle for status-change notifications
+- [x] Tags API (`GET/POST/PATCH/DELETE /api/tags`), `tagIds` on application PATCH, `tags` filter on the list
+- [x] Tag picker on the application page, tag chips + tag filter on the dashboard
+- [x] `GET /api/search` + ⌘K command palette
+- [x] Clear reminder logs when an application is deleted
+- [x] Tests: status history (+ Telegram), tags (CRUD, isolation, filter, foreign tag rejected), search (all groups, isolation)
+- [x] README, lint/typecheck/build, commit and push
 
 ## Phase 3: Academic profile and eligibility
 

@@ -1,7 +1,10 @@
 import type { Prisma } from '@prisma/client';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { requireApplication, requireProgram } from '../lib/access.js';
+import { HttpError } from '../lib/errors.js';
+import { STATUS_LABEL } from '../lib/labels.js';
 import { deleteWithFiles } from '../services/cleanup.js';
+import { notifyStatusChange } from '../services/status-notify.js';
 import {
   createApplicationBody,
   listApplicationsQuery,
@@ -40,6 +43,7 @@ const listInclude = {
       },
     },
   },
+  tags: { select: { id: true, name: true, color: true }, orderBy: { name: 'asc' } },
   _count: { select: { comments: true, documents: true } },
 } satisfies Prisma.ApplicationInclude;
 
@@ -85,7 +89,15 @@ const applicationRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (request) => {
-      const { status, country, q, universityId, includeArchived, sort } = request.query;
+      const {
+        status,
+        country,
+        q,
+        universityId,
+        includeArchived,
+        sort,
+        tags: tagIds,
+      } = request.query;
       const universityWhere: Prisma.UniversityWhereInput = {};
       if (!includeArchived) universityWhere.isArchived = false;
       if (country) universityWhere.country = { equals: country, mode: 'insensitive' };
@@ -96,6 +108,7 @@ const applicationRoutes: FastifyPluginAsyncZod = async (app) => {
         program: { university: universityWhere },
       };
       if (status) where.status = { in: status };
+      if (tagIds) where.tags = { some: { id: { in: tagIds }, userId: request.user.id } };
       if (q) {
         where.OR = [
           { program: { name: { contains: q, mode: 'insensitive' } } },
@@ -163,6 +176,7 @@ const applicationRoutes: FastifyPluginAsyncZod = async (app) => {
         where: { id: request.params.id },
         include: {
           program: { include: { university: true } },
+          tags: { select: { id: true, name: true, color: true }, orderBy: { name: 'asc' } },
           _count: { select: { comments: true, documents: true } },
         },
       });
@@ -180,13 +194,50 @@ const applicationRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (request) => {
-      const current = await requireApplication(app.prisma, request.user.id, request.params.id);
-      const data = { ...request.body };
+      const userId = request.user.id;
+      const current = await requireApplication(app.prisma, userId, request.params.id);
+      const { tagIds, ...data } = request.body;
       // Record the submission date automatically the first time the status becomes APPLIED.
       if (data.status === 'APPLIED' && data.appliedAt === undefined && !current.appliedAt) {
         data.appliedAt = new Date();
       }
-      return app.prisma.application.update({ where: { id: request.params.id }, data });
+
+      if (tagIds) {
+        const owned = await app.prisma.tag.count({ where: { id: { in: tagIds }, userId } });
+        if (owned !== new Set(tagIds).size) throw new HttpError(400, 'Unknown tag', 'UNKNOWN_TAG');
+      }
+
+      const statusChanged = data.status !== undefined && data.status !== current.status;
+      const updated = await app.prisma.$transaction(async (tx) => {
+        const application = await tx.application.update({
+          where: { id: current.id },
+          data: {
+            ...data,
+            ...(tagIds ? { tags: { set: tagIds.map((id) => ({ id })) } } : {}),
+          },
+          include: {
+            tags: { select: { id: true, name: true, color: true }, orderBy: { name: 'asc' } },
+          },
+        });
+        if (statusChanged) {
+          await tx.comment.create({
+            data: {
+              applicationId: current.id,
+              isSystem: true,
+              content: `Status changed from **${STATUS_LABEL[current.status]}** to **${STATUS_LABEL[data.status!]}**`,
+            },
+          });
+        }
+        return application;
+      });
+
+      if (statusChanged) {
+        // Fire and forget: Telegram latency or errors must not slow down or fail the update.
+        void notifyStatusChange(app, userId, current.id, current.status, data.status!).catch(
+          (err) => request.log.warn({ err }, 'Status change notification failed'),
+        );
+      }
+      return updated;
     },
   );
 
@@ -202,8 +253,17 @@ const applicationRoutes: FastifyPluginAsyncZod = async (app) => {
     async (request, reply) => {
       const { id } = request.params;
       await requireApplication(app.prisma, request.user.id, id);
-      await deleteWithFiles(app.prisma, app.storage, request.log, { applicationId: id }, (tx) =>
-        tx.application.delete({ where: { id } }),
+      await deleteWithFiles(
+        app.prisma,
+        app.storage,
+        request.log,
+        { applicationId: id },
+        async (tx) => {
+          await tx.notificationLog.deleteMany({
+            where: { entityType: 'APPLICATION', entityId: id },
+          });
+          await tx.application.delete({ where: { id } });
+        },
       );
       return reply.code(204).send();
     },

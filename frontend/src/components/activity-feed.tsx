@@ -1,4 +1,4 @@
-import { MessageSquare, MoreHorizontal, Pencil, Send, Trash2 } from 'lucide-react';
+import { ArrowRightLeft, MessageSquare, MoreHorizontal, Pencil, Send, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import {
   useComments,
@@ -41,18 +41,39 @@ export function ActivityFeed({
         />
       ) : (
         <ol className="relative space-y-4 border-l border-zinc-200 pl-6">
-          {comments.data?.map((c) => (
-            <CommentItem
-              key={c.id}
-              comment={c}
-              applicationId={applicationId}
-              onPreview={onPreview}
-            />
-          ))}
+          {comments.data?.map((c) =>
+            c.isSystem ? (
+              <SystemEntry key={c.id} comment={c} />
+            ) : (
+              <CommentItem
+                key={c.id}
+                comment={c}
+                applicationId={applicationId}
+                onPreview={onPreview}
+              />
+            ),
+          )}
         </ol>
       )}
       <Composer applicationId={applicationId} />
     </div>
+  );
+}
+
+/** Automatic entry (e.g. a status change): a single muted line on the timeline. */
+function SystemEntry({ comment }: { comment: Comment }) {
+  return (
+    <li className="relative scroll-mt-24" id={`comment-${comment.id}`}>
+      <span className="absolute -left-[33px] top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-zinc-100 ring-4 ring-zinc-50">
+        <ArrowRightLeft className="h-2.5 w-2.5 text-zinc-500" />
+      </span>
+      <div className="flex flex-wrap items-baseline gap-x-2 text-sm text-zinc-500 [&_p]:m-0 [&_strong]:font-medium [&_strong]:text-zinc-700">
+        <MarkdownView source={comment.content} className="prose-p:my-0 text-zinc-500" />
+        <time className="text-xs text-zinc-400" dateTime={comment.createdAt}>
+          {formatDateTime(comment.createdAt)}
+        </time>
+      </div>
+    </li>
   );
 }
 
