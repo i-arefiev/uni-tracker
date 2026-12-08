@@ -1,11 +1,12 @@
 import { Prisma, type PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
-import { STATUS_LABEL } from '../lib/labels.js';
+import { SCHOLARSHIP_STATUS_LABEL, STATUS_LABEL } from '../lib/labels.js';
 import type { SecretBox } from './crypto.js';
 import { escapeHtml, PERMANENT_TELEGRAM_ERRORS, type TelegramSender } from './telegram.js';
 
 const DAY_MS = 86_400_000;
 const INACTIVE_STATUSES = ['OFFER', 'REJECTED'] as const;
+const INACTIVE_SCHOLARSHIP_STATUSES = ['AWARDED', 'REJECTED'] as const;
 const DEGREE_LABEL = {
   BACHELOR: 'Bachelor',
   MASTER: 'Master',
@@ -90,10 +91,10 @@ function formatDeadline(day: number): string {
   }).format(new Date(day));
 }
 
-function headline(daysLeft: number): string {
-  if (daysLeft === 0) return '🚨 <b>Deadline is today</b>';
-  if (daysLeft === 1) return '⏰ <b>Deadline is tomorrow</b>';
-  return `⏰ <b>Deadline in ${daysLeft} days</b>`;
+function headline(daysLeft: number, what = 'Deadline'): string {
+  if (daysLeft === 0) return `🚨 <b>${what} is today</b>`;
+  if (daysLeft === 1) return `⏰ <b>${what} is tomorrow</b>`;
+  return `⏰ <b>${what} in ${daysLeft} days</b>`;
 }
 
 export function buildReminderMessage(input: {
@@ -116,6 +117,41 @@ export function buildReminderMessage(input: {
   if (input.applicationUrl)
     lines.push('', `<a href="${escapeHtml(input.applicationUrl)}">Open in UniTracker</a>`);
   return lines.join('\n');
+}
+
+export function buildScholarshipReminderMessage(input: {
+  daysLeft: number;
+  deadlineDay: number;
+  name: string;
+  provider: string | null;
+  amount: string | null;
+  status: keyof typeof SCHOLARSHIP_STATUS_LABEL;
+  /** "University · Program" of the linked application, if any. */
+  forApplication?: string;
+  url?: string;
+}): string {
+  const lines = [
+    headline(input.daysLeft, 'Scholarship deadline'),
+    '',
+    `🏅 <b>${escapeHtml(input.name)}</b>`,
+  ];
+  if (input.provider) lines.push(`🏢 ${escapeHtml(input.provider)}`);
+  if (input.amount) lines.push(`💶 ${escapeHtml(input.amount)}`);
+  if (input.forApplication) lines.push(`🏛 For ${escapeHtml(input.forApplication)}`);
+  lines.push(
+    `📅 ${formatDeadline(input.deadlineDay)}`,
+    `📌 Status: ${SCHOLARSHIP_STATUS_LABEL[input.status]}`,
+  );
+  if (input.url) lines.push('', `<a href="${escapeHtml(input.url)}">Open in UniTracker</a>`);
+  return lines.join('\n');
+}
+
+/** Something with a deadline that may need a reminder. */
+interface DueItem {
+  entityType: 'APPLICATION' | 'SCHOLARSHIP';
+  entityId: string;
+  deadline: Date;
+  message: (daysLeft: number, deadlineDay: number) => string;
 }
 
 /**
@@ -157,23 +193,73 @@ export async function runReminderCheck(
     summary.usersChecked++;
 
     const maxDays = Math.max(...reminderDays);
-    const applications = await prisma.application.findMany({
-      where: {
-        userId: settings.userId,
-        status: { notIn: [...INACTIVE_STATUSES] },
-        program: {
-          deadline: { gte: new Date(today), lt: new Date(today + (maxDays + 1) * DAY_MS) },
-          university: { isArchived: false },
+    const window = { gte: new Date(today), lt: new Date(today + (maxDays + 1) * DAY_MS) };
+    const baseUrl = deps.appUrl?.replace(/\/$/, '');
+
+    const [applications, scholarships] = await Promise.all([
+      prisma.application.findMany({
+        where: {
+          userId: settings.userId,
+          status: { notIn: [...INACTIVE_STATUSES] },
+          program: { deadline: window, university: { isArchived: false } },
         },
-      },
-      include: { program: { include: { university: { select: { name: true } } } } },
-    });
+        include: { program: { include: { university: { select: { name: true } } } } },
+      }),
+      prisma.scholarship.findMany({
+        where: {
+          userId: settings.userId,
+          status: { notIn: [...INACTIVE_SCHOLARSHIP_STATUSES] },
+          deadline: window,
+        },
+        include: {
+          application: {
+            select: { program: { select: { name: true, university: { select: { name: true } } } } },
+          },
+        },
+      }),
+    ]);
+
+    const items: DueItem[] = [
+      ...applications.map((a): DueItem => ({
+        entityType: 'APPLICATION',
+        entityId: a.id,
+        deadline: a.program.deadline!,
+        message: (daysLeft, deadlineDay) =>
+          buildReminderMessage({
+            daysLeft,
+            deadlineDay,
+            university: a.program.university.name,
+            program: a.program.name,
+            degree: a.program.degree,
+            status: a.status,
+            applicationUrl: baseUrl ? `${baseUrl}/applications/${a.id}` : undefined,
+          }),
+      })),
+      ...scholarships.map((s): DueItem => ({
+        entityType: 'SCHOLARSHIP',
+        entityId: s.id,
+        deadline: s.deadline!,
+        message: (daysLeft, deadlineDay) =>
+          buildScholarshipReminderMessage({
+            daysLeft,
+            deadlineDay,
+            name: s.name,
+            provider: s.provider,
+            amount: s.amount,
+            status: s.status,
+            forApplication: s.application
+              ? `${s.application.program.university.name} · ${s.application.program.name}`
+              : undefined,
+            url: baseUrl ? `${baseUrl}/scholarships` : undefined,
+          }),
+      })),
+    ];
 
     // Earliest deadlines first.
-    applications.sort((a, b) => a.program.deadline!.getTime() - b.program.deadline!.getTime());
+    items.sort((a, b) => a.deadline.getTime() - b.deadline.getTime());
 
-    for (const application of applications) {
-      const deadlineDay = deadlineDayUtc(application.program.deadline!);
+    for (const item of items) {
+      const deadlineDay = deadlineDayUtc(item.deadline);
       const daysLeft = Math.round((deadlineDay - today) / DAY_MS);
       const interval = dueInterval(daysLeft, reminderDays);
       if (interval === null) continue;
@@ -184,8 +270,8 @@ export async function runReminderCheck(
         const claimed = await prisma.notificationLog.create({
           data: {
             userId: settings.userId,
-            entityType: 'APPLICATION',
-            entityId: application.id,
+            entityType: item.entityType,
+            entityId: item.entityId,
             daysBefore: interval,
           },
         });
@@ -195,19 +281,11 @@ export async function runReminderCheck(
         throw err;
       }
 
-      const message = buildReminderMessage({
-        daysLeft,
-        deadlineDay,
-        university: application.program.university.name,
-        program: application.program.name,
-        degree: application.program.degree,
-        status: application.status,
-        applicationUrl: deps.appUrl
-          ? `${deps.appUrl.replace(/\/$/, '')}/applications/${application.id}`
-          : undefined,
-      });
-
-      const result = await telegram.sendMessage(token, settings.telegramChatId!, message);
+      const result = await telegram.sendMessage(
+        token,
+        settings.telegramChatId!,
+        item.message(daysLeft, deadlineDay),
+      );
       if (result.ok) {
         summary.sent++;
         continue;
@@ -218,7 +296,8 @@ export async function runReminderCheck(
       log.warn(
         {
           userId: settings.userId,
-          applicationId: application.id,
+          entityType: item.entityType,
+          entityId: item.entityId,
           code: result.code,
           description: result.description,
         },

@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { requireApplication, requireProgram } from '../lib/access.js';
+import { defaultRelocationChecklist, normalizeChecklist } from '../lib/checklist.js';
 import { HttpError } from '../lib/errors.js';
 import { STATUS_LABEL } from '../lib/labels.js';
 import { deleteWithFiles } from '../services/cleanup.js';
@@ -184,6 +185,10 @@ const applicationRoutes: FastifyPluginAsyncZod = async (app) => {
       });
       return {
         ...application,
+        // Offers from before the checklist existed get the defaults until first edited.
+        relocationChecklist:
+          application.relocationChecklist ??
+          (application.status === 'OFFER' ? defaultRelocationChecklist() : null),
         eligibility: evaluateEligibility(application.program, ctx),
       };
     },
@@ -202,7 +207,7 @@ const applicationRoutes: FastifyPluginAsyncZod = async (app) => {
     async (request) => {
       const userId = request.user.id;
       const current = await requireApplication(app.prisma, userId, request.params.id);
-      const { tagIds, ...data } = request.body;
+      const { tagIds, relocationChecklist, ...data } = request.body;
       // Record the submission date automatically the first time the status becomes APPLIED.
       if (data.status === 'APPLIED' && data.appliedAt === undefined && !current.appliedAt) {
         data.appliedAt = new Date();
@@ -214,11 +219,18 @@ const applicationRoutes: FastifyPluginAsyncZod = async (app) => {
       }
 
       const statusChanged = data.status !== undefined && data.status !== current.status;
+      // The first offer starts the relocation checklist; later edits replace it wholesale.
+      const checklist =
+        normalizeChecklist(relocationChecklist) ??
+        (data.status === 'OFFER' && current.relocationChecklist === null
+          ? defaultRelocationChecklist()
+          : undefined);
       const updated = await app.prisma.$transaction(async (tx) => {
         const application = await tx.application.update({
           where: { id: current.id },
           data: {
             ...data,
+            ...(checklist ? { relocationChecklist: checklist } : {}),
             ...(tagIds ? { tags: { set: tagIds.map((id) => ({ id })) } } : {}),
           },
           include: {

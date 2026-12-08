@@ -1,4 +1,12 @@
-import { BookOpen, GraduationCap, LayoutDashboard, LogOut, Search, Settings } from 'lucide-react';
+import {
+  Award,
+  BookOpen,
+  GraduationCap,
+  LayoutDashboard,
+  LogOut,
+  Search,
+  Settings,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useLogout, useMe } from '@/api/hooks';
@@ -8,6 +16,7 @@ import { cn } from '@/lib/utils';
 const nav = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/universities', label: 'Universities', icon: BookOpen, end: false },
+  { to: '/scholarships', label: 'Scholarships', icon: Award, end: false },
   { to: '/settings', label: 'Settings', icon: Settings, end: false },
 ];
 

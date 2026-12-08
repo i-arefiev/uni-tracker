@@ -1,26 +1,10 @@
-import { randomUUID } from 'node:crypto';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import type { z } from 'zod';
 import { requireProgram, requireUniversity } from '../lib/access.js';
+import { normalizeChecklist } from '../lib/checklist.js';
 import { deleteWithFiles } from '../services/cleanup.js';
 import { loadEligibilityContext, withEligibility } from '../services/eligibility.js';
 import { idParams } from '../schemas/common.js';
-import {
-  type checklistItem,
-  createProgramBody,
-  universityIdParams,
-  updateProgramBody,
-} from '../schemas/program.js';
-
-type ChecklistInput = z.infer<typeof checklistItem>[];
-
-/** Gives every checklist item a stable id. */
-const normalizeChecklist = (items: ChecklistInput | undefined) =>
-  items?.map((item) => ({
-    id: item.id ?? randomUUID(),
-    title: item.title,
-    completed: item.completed,
-  }));
+import { createProgramBody, universityIdParams, updateProgramBody } from '../schemas/program.js';
 
 /** Programs nested under a university: /api/universities/:universityId/programs */
 export const nestedProgramRoutes: FastifyPluginAsyncZod = async (app) => {

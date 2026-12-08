@@ -1,4 +1,12 @@
-import { ArrowLeft, ExternalLink, FileText, MessageSquare, Pencil, Trash2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  ExternalLink,
+  FileText,
+  Mail,
+  MessageSquare,
+  Pencil,
+  Trash2,
+} from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -13,6 +21,9 @@ import { DeadlineText, StatusBadge } from '@/components/badges';
 import { DocumentPreviewDialog } from '@/components/document-preview';
 import { DocumentsTab } from '@/components/documents-tab';
 import { EligibilityBadge } from '@/components/eligibility';
+import { RelocationChecklistCard } from '@/components/relocation-checklist';
+import { ApplicationScholarshipsCard } from '@/components/scholarships';
+import { EmailTemplatesDialog } from '@/components/snippets';
 import { TagPicker } from '@/components/tags';
 import { PageHeader } from '@/components/layout/app-layout';
 import { Badge } from '@/components/ui/badge';
@@ -55,6 +66,7 @@ function ApplicationView({ application: a }: { application: ApplicationDetail })
   const [params, setParams] = useSearchParams();
   const tab = (params.get('tab') as Tab) || 'activity';
   const [preview, setPreview] = useState<DocumentFile | null>(null);
+  const [emailOpen, setEmailOpen] = useState(false);
   const [highlight, setHighlight] = useState<string | null>(null);
   const university = a.program.university;
 
@@ -143,6 +155,9 @@ function ApplicationView({ application: a }: { application: ApplicationDetail })
         }
         actions={
           <>
+            <Button variant="secondary" onClick={() => setEmailOpen(true)}>
+              <Mail className="h-4 w-4" /> Email
+            </Button>
             <Select
               value={a.status}
               onChange={(e) => changeStatus(e.target.value as ApplicationStatus)}
@@ -216,12 +231,17 @@ function ApplicationView({ application: a }: { application: ApplicationDetail })
         </div>
 
         <div className="space-y-6">
+          {a.status === 'OFFER' && a.relocationChecklist && (
+            <RelocationChecklistCard applicationId={a.id} items={a.relocationChecklist} />
+          )}
           <DetailsCard application={a} />
           <ProgramCard application={a} />
+          <ApplicationScholarshipsCard applicationId={a.id} />
         </div>
       </div>
 
       <DocumentPreviewDialog doc={preview} onClose={() => setPreview(null)} />
+      <EmailTemplatesDialog open={emailOpen} onClose={() => setEmailOpen(false)} application={a} />
     </div>
   );
 }
