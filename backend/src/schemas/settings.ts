@@ -32,3 +32,10 @@ export const testNotificationBody = z
     telegramChatId: z.string().trim().max(64).optional(),
   })
   .nullish();
+
+export const connectBody = z
+  .object({
+    /** A new token from the form; omitted, empty or masked → the saved token. */
+    telegramBotToken: z.string().trim().max(200).optional(),
+  })
+  .nullish();

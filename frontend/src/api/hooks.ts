@@ -380,3 +380,37 @@ export function useSendTestNotification() {
       api<{ ok: true }>('/settings/notifications/test', { method: 'POST', body }),
   });
 }
+
+export interface TelegramConnectStart {
+  botUsername: string;
+  botName: string;
+  link: string;
+  expiresAt: string;
+}
+
+export type TelegramConnectCheck =
+  | { connected: false }
+  | {
+      connected: true;
+      chatName: string;
+      chatUsername: string | null;
+      settings: NotificationSettings;
+    };
+
+export function useStartTelegramConnect() {
+  return useMutation({
+    mutationFn: (body: { telegramBotToken?: string }) =>
+      api<TelegramConnectStart>('/settings/notifications/connect', { method: 'POST', body }),
+  });
+}
+
+export function useCheckTelegramConnect() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      api<TelegramConnectCheck>('/settings/notifications/connect/check', { method: 'POST' }),
+    onSuccess: (data) => {
+      if (data.connected) qc.setQueryData(qk.notificationSettings, data.settings);
+    },
+  });
+}

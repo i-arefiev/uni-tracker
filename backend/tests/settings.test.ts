@@ -178,7 +178,7 @@ describe('notification settings API', () => {
         code: 'TELEGRAM_CHAT_NOT_FOUND',
         telegram: { description: 'Bad Request: chat not found' },
       });
-      expect(res.json().message).toMatch(/\/start/);
+      expect(res.json().message).toMatch(/Reconnect/);
 
       telegram.nextResults.push({ ok: false, code: 'NETWORK', description: 'fetch failed' });
       expect((await sendTest(u)).statusCode).toBe(502);
@@ -187,6 +187,113 @@ describe('notification settings API', () => {
     it('requires a token and chat id', async () => {
       const u = await registerUser(app);
       expect((await sendTest(u)).json().code).toBe('TELEGRAM_NOT_CONFIGURED');
+    });
+  });
+
+  describe('connect flow (no manual chat ID)', () => {
+    const connect = (u: TestUser, payload?: object) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/settings/notifications/connect',
+        headers: as(u),
+        payload,
+      });
+    const check = (u: TestUser) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/settings/notifications/connect/check',
+        headers: as(u),
+      });
+    const codeOf = (link: string) => new URL(link).searchParams.get('start')!;
+
+    it('detects the chat after the user presses Start and saves everything', async () => {
+      const u = await registerUser(app);
+      const token = fakeBotToken('1010101');
+      const started = await connect(u, { telegramBotToken: token });
+      expect(started.statusCode).toBe(200);
+      const { link, botUsername } = started.json();
+      expect(botUsername).toBe('unitracker_test_bot');
+      expect(link).toMatch(/^https:\/\/t\.me\/unitracker_test_bot\?start=[A-Za-z0-9_-]{16}$/);
+
+      // Nothing yet: still waiting for Start.
+      expect((await check(u)).json()).toEqual({ connected: false });
+
+      // Messages from before "Connect" and deep links with another code are ignored.
+      const anHourAgo = new Date(Date.now() - 3_600_000);
+      telegram.receive(token, 111, 'hello from earlier', 'Old', anHourAgo);
+      telegram.receive(token, 222, '/start wrong-code');
+      expect((await check(u)).json()).toEqual({ connected: false });
+
+      const chatId = Number(randomChatId());
+      telegram.receive(token, chatId, `/start ${codeOf(link)}`, 'Grace');
+      const done = await check(u);
+      expect(done.statusCode).toBe(200);
+      expect(done.json()).toMatchObject({
+        connected: true,
+        chatName: 'Grace',
+        settings: {
+          telegramEnabled: true,
+          hasBotToken: true,
+          telegramChatId: String(chatId),
+          telegramBotTokenMasked: '1010101:AAH...***',
+        },
+      });
+      // A welcome message is sent to the detected chat.
+      expect(telegram.to(String(chatId))[0]!.html).toContain('Hi Grace');
+
+      // The code is single-use.
+      expect((await check(u)).statusCode).toBe(409);
+    });
+
+    it('reuses the saved token when reconnecting', async () => {
+      const u = await registerUser(app);
+      const token = fakeBotToken('2020202');
+      await put(u, { telegramBotToken: token });
+      const started = await connect(u, { telegramBotToken: '2020202:AAH...***' });
+      expect(started.statusCode).toBe(200);
+      const chatId = Number(randomChatId());
+      telegram.receive(token, chatId, `/start ${codeOf(started.json().link)}`);
+      expect((await check(u)).json().settings.telegramChatId).toBe(String(chatId));
+    });
+
+    it('rejects bad tokens and checks without a pending connection', async () => {
+      const u = await registerUser(app);
+      expect((await connect(u, { telegramBotToken: 'nope' })).json().code).toBe(
+        'INVALID_BOT_TOKEN',
+      );
+      expect((await connect(u)).json().code).toBe('TELEGRAM_NOT_CONFIGURED');
+
+      const revoked = fakeBotToken('3030303');
+      telegram.invalidTokens.add(revoked);
+      const res = await connect(u, { telegramBotToken: revoked });
+      expect(res.statusCode).toBe(400);
+      expect(res.json().code).toBe('TELEGRAM_INVALID_TOKEN');
+
+      expect((await check(u)).json().code).toBe('CONNECT_EXPIRED');
+    });
+
+    it('connects when the user simply texts the bot after clicking Connect', async () => {
+      const u = await registerUser(app);
+      const token = fakeBotToken('5050505');
+      expect((await connect(u, { telegramBotToken: token })).statusCode).toBe(200);
+      const chatId = Number(randomChatId());
+      telegram.receive(token, chatId, 'hi!', 'Linus');
+      expect((await check(u)).json()).toMatchObject({
+        connected: true,
+        chatName: 'Linus',
+        settings: { telegramChatId: String(chatId), telegramEnabled: true },
+      });
+    });
+
+    it('keeps pending connections separate per user', async () => {
+      const a = await registerUser(app);
+      const b = await registerUser(app);
+      const token = fakeBotToken('4040404');
+      const linkA = (await connect(a, { telegramBotToken: token })).json().link;
+      await connect(b, { telegramBotToken: token });
+      telegram.receive(token, 999000111, `/start ${codeOf(linkA)}`);
+      expect((await check(b)).json()).toEqual({ connected: false });
+      expect((await check(a)).json().connected).toBe(true);
     });
   });
 });

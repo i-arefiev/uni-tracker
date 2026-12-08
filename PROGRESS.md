@@ -34,8 +34,9 @@ Legend: `[x]` done · `[ ]` to do
 - [x] Tests: settings API (masking, keeping the saved token, isolation), test endpoint, reminder logic (days, timezone, catch-up, dedupe, failure retry, exclusions)
 - [x] README: notifications section
 - [x] Lint, typecheck and build pass; commit and push
+- [x] Easier connection (added after feedback): paste the token, click Connect, then press Start or send the bot any message. The chat is detected through `getUpdates`, using a one-time deep-link code, with any message sent after Connect as a fallback. Manual chat ID entry is kept as a fallback.
 
-Verified: 55 backend tests pass, of which 35 are new. On the running Docker stack the migration applied over existing data, the scheduler started, and the real Telegram API's error for an invalid token reaches the UI as a clear message. Not yet verified: delivery of a real message (this needs a real bot token).
+Verified: 60 backend tests pass, of which 40 are new. On the running Docker stack the migration applied over existing data, the scheduler started, and the real Telegram API's error for an invalid token reaches the UI as a clear message. The user confirmed that a real test message was delivered to Telegram.
 
 
 ## Phase 2: Status history, tags, global search

@@ -88,9 +88,10 @@ docker run --rm -v unitracker_uploads_data:/data -v "$PWD":/backup alpine \
 ### Telegram reminders
 
 1. In Telegram, open **@BotFather**, send `/newbot`, and copy the bot token.
-2. Open **@userinfobot** to get your numeric Chat ID.
-3. Open your new bot and press **Start**, so the bot is allowed to message you.
-4. In UniTracker, go to **Settings → Telegram notifications**. Enter the token and Chat ID, pick the reminder days and your timezone, then press **Send test message**.
+2. In UniTracker, go to **Settings → Telegram notifications**, paste the token and click **Connect**.
+3. Click **Open @yourbot in Telegram** and press **Start**, or just send the bot any message. The page detects your chat within a couple of seconds, saves it and sends a "✅ Connected" message. You never need to look up a chat ID. Entering one by hand is still possible, for example for group chats.
+
+Then pick the reminder days and your timezone and save.
 
 An hourly job checks deadlines and sends at most one message per reminder interval. If you move a program's deadline, its reminders start over. Tokens are stored encrypted (AES-256-GCM) and the API only ever returns them masked. Set `ENCRYPTION_KEY` so you can rotate `JWT_SECRET` without making users re-enter their tokens.
 
@@ -196,7 +197,7 @@ Authenticate with `POST /api/auth/login`. The response sets an httpOnly cookie a
 | Applications | `GET/POST /applications` (filters: `status`, `country`, `q`, `sort`), `GET/PATCH/DELETE /applications/:id`  |
 | Comments     | `GET/POST /applications/:id/comments` (JSON or multipart with files), `PATCH/DELETE /comments/:id`          |
 | Documents    | `GET/POST /applications/:id/documents`, `GET/PATCH/DELETE /documents/:id`, `GET /documents/:id/download`    |
-| Settings     | `GET/PUT /settings/notifications`, `POST /settings/notifications/test`                                      |
+| Settings     | `GET/PUT /settings/notifications`, `POST /settings/notifications/test`, `POST /settings/notifications/connect[/check]` |
 
 ## Security
 
