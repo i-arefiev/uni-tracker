@@ -12,6 +12,7 @@ import { ActivityFeed } from '@/components/activity-feed';
 import { DeadlineText, StatusBadge } from '@/components/badges';
 import { DocumentPreviewDialog } from '@/components/document-preview';
 import { DocumentsTab } from '@/components/documents-tab';
+import { TagPicker } from '@/components/tags';
 import { PageHeader } from '@/components/layout/app-layout';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -41,7 +42,7 @@ export default function ApplicationDetailPage() {
       </div>
     );
   }
-  return <ApplicationView application={application.data} />;
+  return <ApplicationView key={application.data.id} application={application.data} />;
 }
 
 function ApplicationView({ application: a }: { application: ApplicationDetail }) {
@@ -58,18 +59,29 @@ function ApplicationView({ application: a }: { application: ApplicationDetail })
 
   const setTab = (t: Tab) => setParams(t === 'activity' ? {} : { tab: t }, { replace: true });
 
-  // Jump from the Documents tab to the comment a file was attached to.
+  // Jump to a comment: from the Documents tab (state) or from search (?comment=<id>).
+  const target = highlight ?? params.get('comment');
   useEffect(() => {
-    if (!highlight || tab !== 'activity') return;
-    const timer = setTimeout(() => {
-      const el = document.getElementById(`comment-${highlight}`);
-      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      el?.classList.add('ring-2', 'ring-zinc-900/20', 'rounded-lg');
-      setTimeout(() => el?.classList.remove('ring-2', 'ring-zinc-900/20'), 2000);
+    if (!target || tab !== 'activity') return;
+    let attempts = 0;
+    const timer = setInterval(() => {
+      const el = document.getElementById(`comment-${target}`);
+      // The feed may still be loading: retry for a few seconds.
+      if (!el && ++attempts < 30) return;
+      clearInterval(timer);
       setHighlight(null);
-    }, 150);
-    return () => clearTimeout(timer);
-  }, [highlight, tab]);
+      if (params.has('comment')) {
+        const next = new URLSearchParams(params);
+        next.delete('comment');
+        setParams(next, { replace: true });
+      }
+      if (!el) return;
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.add('ring-2', 'ring-zinc-900/20', 'rounded-lg');
+      setTimeout(() => el.classList.remove('ring-2', 'ring-zinc-900/20'), 2000);
+    }, 100);
+    return () => clearInterval(timer);
+  }, [target, tab, params, setParams]);
 
   const changeStatus = (status: ApplicationStatus) =>
     update.mutate(
@@ -153,6 +165,10 @@ function ApplicationView({ application: a }: { application: ApplicationDetail })
           </>
         }
       />
+
+      <div className="-mt-3 mb-5">
+        <TagPicker applicationId={a.id} value={a.tags} />
+      </div>
 
       <StatusFunnel status={a.status} onChange={changeStatus} />
 

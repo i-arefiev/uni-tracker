@@ -10,7 +10,13 @@ export const createApplicationBody = z.object({
   resultNotes: optionalText(20_000),
 });
 
-export const updateApplicationBody = createApplicationBody.omit({ programId: true }).partial();
+export const updateApplicationBody = createApplicationBody
+  .omit({ programId: true })
+  .partial()
+  .extend({
+    /** Replaces the application's tags with exactly these (all must belong to the user). */
+    tagIds: z.array(z.uuid()).max(50).optional(),
+  });
 
 export const listApplicationsQuery = z.object({
   /** One status or a comma-separated list, e.g. `APPLIED,INTERVIEW`. */
@@ -35,5 +41,18 @@ export const listApplicationsQuery = z.object({
   q: z.string().trim().max(200).optional(),
   universityId: z.uuid().optional(),
   includeArchived: booleanQuery.optional(),
+  /** Comma-separated tag IDs; matches applications with any of them. */
+  tags: z
+    .string()
+    .optional()
+    .transform((v, ctx) => {
+      if (!v) return undefined;
+      const parsed = z.array(z.uuid()).max(50).safeParse(v.split(',').filter(Boolean));
+      if (!parsed.success) {
+        ctx.addIssue({ code: 'custom', message: 'Invalid tag filter' });
+        return z.NEVER;
+      }
+      return parsed.data;
+    }),
   sort: z.enum(['deadline', 'updated', 'created', 'university', 'status']).default('deadline'),
 });

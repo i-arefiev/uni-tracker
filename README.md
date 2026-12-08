@@ -17,6 +17,9 @@ The whole stack, including PostgreSQL, runs in Docker with one command.
 - **Unified Documents tab**: every file of an application in one place. That covers files uploaded directly and files attached to comments, with their category and the comment and date they came from.
 - **File handling**: download files under their original name, preview PDFs and images in the browser, re-categorize files, and delete them. Deleting a document, comment, application, program or university also removes the files from disk.
 - **Telegram deadline reminders**: connect your own Telegram bot in Settings and get a message 30, 14, 7, 3 or 1 days before each application deadline, counted in your timezone. Reminders are never sent twice. If the server was down on a reminder day, the reminder is sent late instead of being skipped.
+- **Status history**: every status change is logged in the activity feed automatically, and can optionally be sent to Telegram.
+- **Tags**: colored labels (e.g. "Dream", "Safety") on applications, with a tag filter on the dashboard.
+- **Global search**: press **⌘K / Ctrl+K** to search universities, programs, applications, comments and file names, with keyboard navigation.
 - **Multi-user**: each account's data is strictly isolated. Registration can be closed once your accounts exist.
 - **API docs**: an OpenAPI/Swagger UI at `/api/docs`.
 
@@ -173,6 +176,7 @@ The backend has integration tests that boot the full Fastify app against a real 
 - dashboard filtering and sorting
 - uploading, downloading and deleting files attached to comments, including disk cleanup and rejection of invalid files
 - notification settings (token encryption and masking), the Telegram client's error handling, and the reminder schedule: timezones, catch-up, no duplicates, retries and exclusions. Telegram itself is replaced by a fake
+- status history (system comments and Telegram), tags (CRUD, isolation, filtering) and global search
 
 ```bash
 cd backend
@@ -194,9 +198,11 @@ Authenticate with `POST /api/auth/login`. The response sets an httpOnly cookie a
 | Auth         | `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`                              |
 | Universities | `GET/POST /universities`, `GET/PATCH/DELETE /universities/:id`, `POST /universities/:id/archive\|unarchive` |
 | Programs     | `GET/POST /universities/:id/programs`, `GET/PATCH/DELETE /programs/:id`                                     |
-| Applications | `GET/POST /applications` (filters: `status`, `country`, `q`, `sort`), `GET/PATCH/DELETE /applications/:id`  |
+| Applications | `GET/POST /applications` (filters: `status`, `country`, `tags`, `q`, `sort`), `GET/PATCH/DELETE /applications/:id`  |
 | Comments     | `GET/POST /applications/:id/comments` (JSON or multipart with files), `PATCH/DELETE /comments/:id`          |
 | Documents    | `GET/POST /applications/:id/documents`, `GET/PATCH/DELETE /documents/:id`, `GET /documents/:id/download`    |
+| Tags         | `GET/POST /tags`, `PATCH/DELETE /tags/:id`; set an application's tags with `tagIds` on `PATCH /applications/:id` |
+| Search       | `GET /search?q=` (grouped results)                                                                          |
 | Settings     | `GET/PUT /settings/notifications`, `POST /settings/notifications/test`, `POST /settings/notifications/connect[/check]` |
 
 ## Security

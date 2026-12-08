@@ -134,7 +134,10 @@ export const commentRoutes: FastifyPluginAsyncZod = async (app) => {
     '/:id',
     { schema: { tags, summary: 'Edit a comment', params: idParams, body: updateCommentBody } },
     async (request) => {
-      await requireComment(app.prisma, request.user.id, request.params.id);
+      const existing = await requireComment(app.prisma, request.user.id, request.params.id);
+      if (existing.isSystem) {
+        throw new HttpError(400, 'Automatic activity entries cannot be edited', 'SYSTEM_COMMENT');
+      }
       const comment = await app.prisma.comment.update({
         where: { id: request.params.id },
         data: { content: request.body.content },

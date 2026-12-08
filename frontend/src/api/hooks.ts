@@ -13,7 +13,10 @@ import type {
   NotificationSettings,
   NotificationSettingsInput,
   Program,
+  SearchResults,
   ServerConfig,
+  Tag,
+  TagColor,
   University,
   UniversityDetail,
   UniversityListItem,
@@ -32,6 +35,8 @@ export const qk = {
   comments: (applicationId: string) => ['comments', applicationId] as const,
   documents: (applicationId: string) => ['documents', applicationId] as const,
   notificationSettings: ['settings', 'notifications'] as const,
+  tags: ['tags'] as const,
+  search: (q: string) => ['search', q] as const,
 };
 
 // ── Auth ─────────────────────────────────────────────────────────────────────
@@ -197,7 +202,7 @@ export type ApplicationInput = Partial<
     Application,
     'status' | 'appliedAt' | 'applicationNumber' | 'coordinatorContact' | 'resultNotes'
   >
->;
+> & { tagIds?: string[] };
 
 export function useApplications(filters: ApplicationFilters) {
   return useQuery({
@@ -209,6 +214,7 @@ export function useApplications(filters: ApplicationFilters) {
           country: filters.country,
           q: filters.q,
           includeArchived: filters.includeArchived || undefined,
+          tags: filters.tags,
           sort: filters.sort,
         },
       }),
@@ -234,10 +240,16 @@ export function useCreateApplication() {
 
 export function useUpdateApplication() {
   const invalidate = useInvalidateAll();
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, ...body }: ApplicationInput & { id: string }) =>
       api<Application>(`/applications/${id}`, { method: 'PATCH', body }),
-    onSuccess: invalidate,
+    onSuccess: (_data, vars) => {
+      invalidate();
+      // Status changes add an entry to the activity feed; tag usage counts change.
+      void qc.invalidateQueries({ queryKey: qk.comments(vars.id) });
+      if (vars.tagIds) void qc.invalidateQueries({ queryKey: qk.tags });
+    },
   });
 }
 
@@ -412,5 +424,59 @@ export function useCheckTelegramConnect() {
     onSuccess: (data) => {
       if (data.connected) qc.setQueryData(qk.notificationSettings, data.settings);
     },
+  });
+}
+
+// ── Tags ─────────────────────────────────────────────────────────────────────
+
+export function useTags() {
+  return useQuery({ queryKey: qk.tags, queryFn: () => api<Tag[]>('/tags') });
+}
+
+function useInvalidateTags() {
+  const qc = useQueryClient();
+  return () => {
+    void qc.invalidateQueries({ queryKey: qk.tags });
+    void qc.invalidateQueries({ queryKey: qk.applicationsAll });
+    void qc.invalidateQueries({ queryKey: ['application'] });
+  };
+}
+
+export function useCreateTag() {
+  const invalidate = useInvalidateTags();
+  return useMutation({
+    mutationFn: (body: { name: string; color: TagColor }) =>
+      api<Tag>('/tags', { method: 'POST', body }),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateTag() {
+  const invalidate = useInvalidateTags();
+  return useMutation({
+    mutationFn: ({ id, ...body }: { id: string; name?: string; color?: TagColor }) =>
+      api<Tag>(`/tags/${id}`, { method: 'PATCH', body }),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteTag() {
+  const invalidate = useInvalidateTags();
+  return useMutation({
+    mutationFn: (id: string) => api<void>(`/tags/${id}`, { method: 'DELETE' }),
+    onSuccess: invalidate,
+  });
+}
+
+// ── Search ───────────────────────────────────────────────────────────────────
+
+export function useSearch(q: string) {
+  const query = q.trim();
+  return useQuery({
+    queryKey: qk.search(query),
+    queryFn: ({ signal }) => api<SearchResults>('/search', { query: { q: query }, signal }),
+    enabled: query.length >= 2,
+    placeholderData: (prev) => prev,
+    staleTime: 10_000,
   });
 }

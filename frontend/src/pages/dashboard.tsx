@@ -1,11 +1,12 @@
 import { Columns3, FileText, MessageSquare, Plus, Rows3, Search, X } from 'lucide-react';
 import { useMemo, useState, type DragEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { useApplications, useUniversities, useUpdateApplication } from '@/api/hooks';
+import { useApplications, useTags, useUniversities, useUpdateApplication } from '@/api/hooks';
 import type { ApplicationFilters, ApplicationListItem, ApplicationStatus } from '@/api/types';
 import { DeadlineText, StatusBadge } from '@/components/badges';
 import { PageHeader } from '@/components/layout/app-layout';
 import { NewApplicationDialog } from '@/components/new-application';
+import { TAG_STYLE, TagList } from '@/components/tags';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input, Select } from '@/components/ui/input';
@@ -34,11 +35,13 @@ export default function DashboardPage() {
   const view = (params.get('view') as View) || 'table';
   const statusFilter = (params.get('status')?.split(',').filter(Boolean) ??
     []) as ApplicationStatus[];
+  const tagFilter = params.get('tags')?.split(',').filter(Boolean) ?? [];
   const filters: ApplicationFilters = {
     status: statusFilter.length ? statusFilter : undefined,
     country: params.get('country') ?? undefined,
     q: params.get('q') ?? undefined,
     includeArchived: params.get('archived') === '1',
+    tags: tagFilter.length ? tagFilter : undefined,
     sort: (params.get('sort') as Sort) || 'deadline',
   };
 
@@ -50,6 +53,7 @@ export default function DashboardPage() {
   };
 
   const applications = useApplications(filters);
+  const tags = useTags();
   const universities = useUniversities('all');
   const countries = useMemo(
     () =>
@@ -66,7 +70,18 @@ export default function DashboardPage() {
     update('status', next.join(',') || null);
   };
 
-  const hasFilters = !!(filters.status || filters.country || filters.q || filters.includeArchived);
+  const toggleTag = (id: string) => {
+    const next = tagFilter.includes(id) ? tagFilter.filter((x) => x !== id) : [...tagFilter, id];
+    update('tags', next.join(',') || null);
+  };
+
+  const hasFilters = !!(
+    filters.status ||
+    filters.country ||
+    filters.q ||
+    filters.includeArchived ||
+    filters.tags
+  );
   const list = applications.data ?? [];
 
   return (
@@ -181,6 +196,29 @@ export default function DashboardPage() {
               >
                 <span className={cn('h-1.5 w-1.5 rounded-full', STATUS_META[s].dot)} />
                 {STATUS_META[s].label}
+              </button>
+            );
+          })}
+          {(tags.data?.length ?? 0) > 0 && (
+            <span className="mx-1 h-4 w-px bg-zinc-200" aria-hidden />
+          )}
+          {tags.data?.map((t) => {
+            const active = tagFilter.includes(t.id);
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => toggleTag(t.id)}
+                aria-pressed={active}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset transition-colors',
+                  active
+                    ? TAG_STYLE[t.color].chip
+                    : 'bg-white text-zinc-600 ring-zinc-200 hover:bg-zinc-50',
+                )}
+              >
+                <span className={cn('h-1.5 w-1.5 rounded-full', TAG_STYLE[t.color].dot)} />
+                {t.name}
               </button>
             );
           })}
@@ -317,6 +355,7 @@ function ApplicationsTable({ applications }: { applications: ApplicationListItem
                     {a.program.university.country && ` · ${a.program.university.country}`}
                     {a.program.university.isArchived && ' · archived'}
                   </div>
+                  <TagList tags={a.tags} className="mt-1" />
                 </td>
                 <td className="px-4 py-3">
                   <StatusBadge status={a.status} />
@@ -412,6 +451,7 @@ function ApplicationsBoard({
                       {a.program.university.name}
                     </div>
                     <div className="mt-0.5 text-xs text-zinc-500">{a.program.name}</div>
+                    <TagList tags={a.tags} className="mt-1.5" />
                     <div className="mt-2 flex items-center justify-between text-xs">
                       <DeadlineText deadline={a.program.deadline} className="text-xs" />
                     </div>

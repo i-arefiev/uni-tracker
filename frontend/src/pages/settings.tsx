@@ -58,6 +58,7 @@ function TelegramCard({ settings }: { settings: NotificationSettings }) {
   const [reconnecting, setReconnecting] = useState(false);
   const [enabled, setEnabled] = useState(settings.telegramEnabled);
   const [days, setDays] = useState<number[]>(settings.reminderDays);
+  const [onStatusChange, setOnStatusChange] = useState(settings.notifyOnStatusChange);
   const [timezone, setTimezone] = useState(
     settings.updatedAt ? settings.timezone : browserTimeZone(),
   );
@@ -72,7 +73,12 @@ function TelegramCard({ settings }: { settings: NotificationSettings }) {
       return;
     }
     save.mutate(
-      { telegramEnabled: enabled && connected, reminderDays: days, timezone },
+      {
+        telegramEnabled: enabled && connected,
+        reminderDays: days,
+        timezone,
+        notifyOnStatusChange: onStatusChange,
+      },
       {
         onSuccess: () => toast('Notification settings saved'),
         onError: (err) => toast(err.message, 'error'),
@@ -179,6 +185,23 @@ function TelegramCard({ settings }: { settings: NotificationSettings }) {
               })}
             </div>
           </Field>
+
+          <label className="flex cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              checked={onStatusChange}
+              onChange={(e) => setOnStatusChange(e.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-zinc-900"
+            />
+            <span className="text-sm">
+              <span className="font-medium text-zinc-900">
+                Also notify me when a status changes
+              </span>
+              <span className="block text-zinc-500">
+                For example, &ldquo;Applied → Interview&rdquo; when you move a card on the board.
+              </span>
+            </span>
+          </label>
 
           <Field
             label="Timezone"
