@@ -3,6 +3,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { z } from 'zod';
 import { requireProgram, requireUniversity } from '../lib/access.js';
 import { deleteWithFiles } from '../services/cleanup.js';
+import { loadEligibilityContext, withEligibility } from '../services/eligibility.js';
 import { idParams } from '../schemas/common.js';
 import {
   type checklistItem,
@@ -31,10 +32,14 @@ export const nestedProgramRoutes: FastifyPluginAsyncZod = async (app) => {
     { schema: { tags, summary: 'List programs of a university', params: universityIdParams } },
     async (request) => {
       await requireUniversity(app.prisma, request.user.id, request.params.universityId);
-      return app.prisma.program.findMany({
-        where: { universityId: request.params.universityId },
-        orderBy: [{ deadline: { sort: 'asc', nulls: 'last' } }, { name: 'asc' }],
-      });
+      const [programs, ctx] = await Promise.all([
+        app.prisma.program.findMany({
+          where: { universityId: request.params.universityId },
+          orderBy: [{ deadline: { sort: 'asc', nulls: 'last' } }, { name: 'asc' }],
+        }),
+        loadEligibilityContext(app.prisma, request.user.id),
+      ]);
+      return programs.map((p) => withEligibility(p, ctx));
     },
   );
 
@@ -73,13 +78,17 @@ export const programRoutes: FastifyPluginAsyncZod = async (app) => {
     { schema: { tags, summary: 'Get a program', params: idParams } },
     async (request) => {
       await requireProgram(app.prisma, request.user.id, request.params.id);
-      return app.prisma.program.findUniqueOrThrow({
-        where: { id: request.params.id },
-        include: {
-          university: true,
-          applications: { orderBy: { createdAt: 'asc' } },
-        },
-      });
+      const [program, ctx] = await Promise.all([
+        app.prisma.program.findUniqueOrThrow({
+          where: { id: request.params.id },
+          include: {
+            university: true,
+            applications: { orderBy: { createdAt: 'asc' } },
+          },
+        }),
+        loadEligibilityContext(app.prisma, request.user.id),
+      ]);
+      return withEligibility(program, ctx);
     },
   );
 

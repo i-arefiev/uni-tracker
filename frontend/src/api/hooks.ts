@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 import type {
+  AcademicProfile,
   Application,
   ApplicationDetail,
   ApplicationDocument,
@@ -17,6 +18,7 @@ import type {
   ServerConfig,
   Tag,
   TagColor,
+  TestScore,
   University,
   UniversityDetail,
   UniversityListItem,
@@ -37,6 +39,7 @@ export const qk = {
   notificationSettings: ['settings', 'notifications'] as const,
   tags: ['tags'] as const,
   search: (q: string) => ['search', q] as const,
+  profile: ['profile'] as const,
 };
 
 // ── Auth ─────────────────────────────────────────────────────────────────────
@@ -166,7 +169,7 @@ export function useDeleteUniversity() {
 // ── Programs ─────────────────────────────────────────────────────────────────
 
 export type ProgramInput = Partial<
-  Omit<Program, 'id' | 'universityId' | 'createdAt' | 'updatedAt' | 'requiredDocs'>
+  Omit<Program, 'id' | 'universityId' | 'createdAt' | 'updatedAt' | 'requiredDocs' | 'eligibility'>
 > & { requiredDocs?: Array<Partial<ChecklistItem> & { title: string }> };
 
 export function useCreateProgram(universityId: string) {
@@ -478,5 +481,57 @@ export function useSearch(q: string) {
     enabled: query.length >= 2,
     placeholderData: (prev) => prev,
     staleTime: 10_000,
+  });
+}
+
+// ---- Academic profile ----
+
+export type ProfileInput = Partial<Pick<AcademicProfile, 'gpa' | 'gpaScale' | 'notes'>>;
+export type TestScoreInput = Partial<
+  Omit<TestScore, 'id' | 'createdAt' | 'updatedAt' | 'testDate' | 'expiryDate'>
+> & { testDate?: string; expiryDate?: string };
+
+export function useProfile() {
+  return useQuery({ queryKey: qk.profile, queryFn: () => api<AcademicProfile>('/profile') });
+}
+
+/** Eligibility is computed on the server, so profile changes refresh programs and applications. */
+function useInvalidateProfile() {
+  const qc = useQueryClient();
+  const invalidateAll = useInvalidateAll();
+  return () => {
+    void qc.invalidateQueries({ queryKey: qk.profile });
+    invalidateAll();
+  };
+}
+
+export function useUpdateProfile() {
+  const qc = useQueryClient();
+  const invalidateAll = useInvalidateAll();
+  return useMutation({
+    mutationFn: (body: ProfileInput) => api<AcademicProfile>('/profile', { method: 'PUT', body }),
+    onSuccess: (data) => {
+      qc.setQueryData(qk.profile, data);
+      invalidateAll();
+    },
+  });
+}
+
+export function useSaveTestScore() {
+  const invalidate = useInvalidateProfile();
+  return useMutation({
+    mutationFn: ({ id, ...body }: TestScoreInput & { id?: string }) =>
+      id
+        ? api<TestScore>(`/profile/test-scores/${id}`, { method: 'PATCH', body })
+        : api<TestScore>('/profile/test-scores', { method: 'POST', body }),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteTestScore() {
+  const invalidate = useInvalidateProfile();
+  return useMutation({
+    mutationFn: (id: string) => api<void>(`/profile/test-scores/${id}`, { method: 'DELETE' }),
+    onSuccess: invalidate,
   });
 }

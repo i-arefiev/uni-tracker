@@ -17,6 +17,9 @@ export const createProgramBody = z.object({
   deadline: optionalDate,
   requirementsNotes: optionalText(20_000),
   requiredDocs: z.array(checklistItem).max(100).optional(),
+  minGpa: z.number().min(0).max(1000).nullable().optional(),
+  minLanguageTest: optionalText(50),
+  minLanguageScore: z.number().min(0).max(1000).nullable().optional(),
 });
 
 export const updateProgramBody = createProgramBody.partial();

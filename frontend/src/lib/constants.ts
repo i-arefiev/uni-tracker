@@ -84,3 +84,33 @@ export const CATEGORY_LABEL: Record<DocumentCategory, string> = {
   RECOMMENDATION: 'Recommendation',
   OTHER: 'Other',
 };
+
+/** Suggested test names; any other name can be typed too. */
+export const TEST_TYPES = [
+  'IELTS',
+  'TOEFL',
+  'Duolingo',
+  'Cambridge',
+  'PTE',
+  'TestDaF',
+  'DSH',
+  'Goethe',
+  'DELF',
+  'DALF',
+  'GRE',
+  'GMAT',
+  'SAT',
+] as const;
+
+/** Section names offered when entering a test's subscores. */
+export const SUBSCORE_PRESETS: Record<string, string[]> = {
+  ielts: ['Listening', 'Reading', 'Writing', 'Speaking'],
+  toefl: ['Listening', 'Reading', 'Writing', 'Speaking'],
+  pte: ['Listening', 'Reading', 'Writing', 'Speaking'],
+  cambridge: ['Listening', 'Reading', 'Writing', 'Speaking'],
+  testdaf: ['Listening', 'Reading', 'Writing', 'Speaking'],
+  duolingo: ['Literacy', 'Comprehension', 'Conversation', 'Production'],
+  gre: ['Verbal', 'Quantitative', 'Analytical Writing'],
+  gmat: ['Quantitative', 'Verbal', 'Data Insights'],
+  sat: ['Reading & Writing', 'Math'],
+};

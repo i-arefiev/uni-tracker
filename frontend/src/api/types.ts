@@ -63,8 +63,44 @@ export interface Program {
   deadline: string | null;
   requirementsNotes: string | null;
   requiredDocs: ChecklistItem[];
+  minGpa: number | null;
+  minLanguageTest: string | null;
+  minLanguageScore: number | null;
   createdAt: string;
   updatedAt: string;
+  /** Present on GET responses only. */
+  eligibility?: Eligibility;
+}
+
+export type EligibilityStatus = 'NONE' | 'MEETS' | 'BELOW' | 'INCOMPLETE';
+export interface EligibilityCheck {
+  kind: 'GPA' | 'LANGUAGE';
+  result: 'PASS' | 'FAIL' | 'MISSING';
+  requirement: string;
+  message: string;
+}
+export interface Eligibility {
+  status: EligibilityStatus;
+  checks: EligibilityCheck[];
+}
+
+export interface TestScore {
+  id: string;
+  testType: string;
+  score: number;
+  subscores: Record<string, number> | null;
+  testDate: string | null;
+  expiryDate: string | null;
+  institutionCodeNotes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AcademicProfile {
+  gpa: number | null;
+  gpaScale: number;
+  notes: string | null;
+  testScores: TestScore[];
 }
 
 export interface Application {
@@ -102,6 +138,7 @@ export interface ApplicationDetail extends Application {
   program: Program & { university: University };
   _count: Counts;
   tags: TagRef[];
+  eligibility: Eligibility;
 }
 
 export interface DocumentFile {

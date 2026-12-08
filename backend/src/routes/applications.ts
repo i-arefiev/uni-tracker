@@ -4,6 +4,7 @@ import { requireApplication, requireProgram } from '../lib/access.js';
 import { HttpError } from '../lib/errors.js';
 import { STATUS_LABEL } from '../lib/labels.js';
 import { deleteWithFiles } from '../services/cleanup.js';
+import { evaluateEligibility, loadEligibilityContext } from '../services/eligibility.js';
 import { notifyStatusChange } from '../services/status-notify.js';
 import {
   createApplicationBody,
@@ -172,7 +173,8 @@ const applicationRoutes: FastifyPluginAsyncZod = async (app) => {
     { schema: { tags, summary: 'Get an application', params: idParams } },
     async (request) => {
       await requireApplication(app.prisma, request.user.id, request.params.id);
-      return app.prisma.application.findUniqueOrThrow({
+      const ctx = await loadEligibilityContext(app.prisma, request.user.id);
+      const application = await app.prisma.application.findUniqueOrThrow({
         where: { id: request.params.id },
         include: {
           program: { include: { university: true } },
@@ -180,6 +182,10 @@ const applicationRoutes: FastifyPluginAsyncZod = async (app) => {
           _count: { select: { comments: true, documents: true } },
         },
       });
+      return {
+        ...application,
+        eligibility: evaluateEligibility(application.program, ctx),
+      };
     },
   );
 
