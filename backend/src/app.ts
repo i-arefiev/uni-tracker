@@ -15,21 +15,28 @@ import type { Env } from './config/env.js';
 import { HttpError } from './lib/errors.js';
 import { createPrismaClient } from './lib/prisma.js';
 import authPlugin from './plugins/auth.js';
+import schedulerPlugin from './plugins/scheduler.js';
 import applicationRoutes from './routes/applications.js';
 import authRoutes from './routes/auth.js';
 import { commentRoutes, nestedCommentRoutes } from './routes/comments.js';
 import { documentRoutes, nestedDocumentRoutes } from './routes/documents.js';
 import { nestedProgramRoutes, programRoutes } from './routes/programs.js';
+import settingsRoutes from './routes/settings.js';
 import universityRoutes from './routes/universities.js';
+import { SecretBox } from './services/crypto.js';
+import { runReminderCheck } from './services/reminders.js';
 import { StorageService } from './services/storage.js';
+import { TelegramClient, type TelegramSender } from './services/telegram.js';
 
 export interface BuildAppOptions {
   env: Env;
   prisma?: PrismaClient;
+  /** Override the Telegram client (tests use a fake). */
+  telegram?: TelegramSender;
   logger?: FastifyServerOptions['logger'];
 }
 
-export async function buildApp({ env, prisma, logger }: BuildAppOptions) {
+export async function buildApp({ env, prisma, telegram, logger }: BuildAppOptions) {
   const app = Fastify({
     logger: logger ?? {
       level: env.LOG_LEVEL,
@@ -49,6 +56,21 @@ export async function buildApp({ env, prisma, logger }: BuildAppOptions) {
   app.decorate('config', env);
   app.decorate('prisma', prismaClient);
   app.decorate('storage', storage);
+  app.decorate('secrets', SecretBox.fromEnv(env));
+  app.decorate('telegram', telegram ?? new TelegramClient(env.TELEGRAM_API_URL));
+  app.decorate('runReminders', (options = {}) =>
+    runReminderCheck(
+      {
+        prisma: prismaClient,
+        telegram: app.telegram,
+        secrets: app.secrets,
+        log: app.log,
+        notifyHour: env.NOTIFY_HOUR,
+        appUrl: env.APP_URL,
+      },
+      options,
+    ),
+  );
   if (!prisma) app.addHook('onClose', async () => prismaClient.$disconnect());
 
   // ── Error handling ─────────────────────────────────────────────────────────
@@ -129,6 +151,7 @@ export async function buildApp({ env, prisma, logger }: BuildAppOptions) {
         { name: 'applications' },
         { name: 'comments' },
         { name: 'documents' },
+        { name: 'settings' },
         { name: 'system' },
       ],
     },
@@ -164,9 +187,12 @@ export async function buildApp({ env, prisma, logger }: BuildAppOptions) {
       });
       await api.register(commentRoutes, { prefix: '/comments' });
       await api.register(documentRoutes, { prefix: '/documents' });
+      await api.register(settingsRoutes, { prefix: '/settings' });
     },
     { prefix: '/api' },
   );
+
+  await app.register(schedulerPlugin);
 
   return app;
 }

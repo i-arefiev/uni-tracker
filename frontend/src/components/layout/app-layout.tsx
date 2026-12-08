@@ -1,4 +1,4 @@
-import { BookOpen, GraduationCap, LayoutDashboard, LogOut } from 'lucide-react';
+import { BookOpen, GraduationCap, LayoutDashboard, LogOut, Settings } from 'lucide-react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useLogout, useMe } from '@/api/hooks';
 import { cn } from '@/lib/utils';
@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 const nav = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/universities', label: 'Universities', icon: BookOpen, end: false },
+  { to: '/settings', label: 'Settings', icon: Settings, end: false },
 ];
 
 export function AppLayout() {
@@ -37,7 +38,7 @@ export function AppLayout() {
                 }
               >
                 <Icon className="h-4 w-4" />
-                {label}
+                <span className="hidden sm:inline">{label}</span>
               </NavLink>
             ))}
           </nav>

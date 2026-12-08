@@ -1,0 +1,57 @@
+# UniTracker v2 — Progress
+
+Tracks the rollout of [SPEC.md](SPEC.md). Each phase is completed, tested and committed on its own branch before the next one starts.
+
+Legend: `[x]` done · `[ ]` to do
+
+## Baseline
+
+- [x] v1 committed and pushed to `main` (`2916f8f`)
+
+## Phase 1: Telegram deadline notifications (branch `phase-1-telegram`)
+
+### Decisions
+
+- **Bot token storage:** encrypted with AES-256-GCM. The key comes from the optional `ENCRYPTION_KEY` setting; if it is not set, a key is derived from `JWT_SECRET` with HKDF. Changing `JWT_SECRET` while relying on the fallback means users must re-enter their bot token.
+- **Scheduling:** `node-cron` runs every hour. A user's reminders are sent once their local time (in their chosen timezone) reaches `NOTIFY_HOUR`, which defaults to 9.
+- **Catch-up:** the reminder sent is the one for the smallest configured interval `N` with `daysLeft <= N` that has not been sent yet. Downtime therefore delays a reminder instead of losing it, and a deadline added late produces one message, not a burst.
+- **Days left:** counted in calendar days in the user's timezone. Deadlines are stored as UTC calendar dates.
+- **No duplicates:** the `NotificationLog` row is inserted before sending, and the unique constraint blocks duplicates from restarts or a second backend instance. If the send fails, the row is deleted so the next run retries.
+- **Changed deadlines:** changing a program's deadline clears the reminder logs of its applications.
+- **Eligible applications:** status is not `OFFER` or `REJECTED`, the university is not archived, and the deadline is today or later.
+
+### Tasks
+
+- [x] Prisma: `NotificationSettings`, `NotificationLog`, `NotificationEntityType` enum, plus a migration
+- [x] `services/crypto.ts`: encrypt/decrypt with AES-256-GCM, mask the token
+- [x] `services/telegram.ts`: `sendMessage` via fetch, with a timeout and typed errors
+- [x] `services/reminders.ts`: `runReminderCheck(now)`, which can be tested without the cron job
+- [x] `plugins/scheduler.ts`: hourly `node-cron` job, switched off by `NOTIFICATIONS_CRON_ENABLED=false`
+- [x] Routes: `GET/PUT /api/settings/notifications`, `POST /api/settings/notifications/test`
+- [x] Clear reminder logs when a program's deadline changes
+- [x] Config: `ENCRYPTION_KEY`, `NOTIFY_HOUR`, `NOTIFICATIONS_CRON_ENABLED`, `TELEGRAM_API_URL` in env, `.env.example` and compose
+- [x] Frontend: Settings nav link, `/settings` page, Telegram card (toggle, token/chat ID with helper hint, interval checkboxes, timezone, test button)
+- [x] Tests: settings API (masking, keeping the saved token, isolation), test endpoint, reminder logic (days, timezone, catch-up, dedupe, failure retry, exclusions)
+- [x] README: notifications section
+- [x] Lint, typecheck and build pass; commit and push
+- [x] Easier connection (added after feedback): paste the token, click Connect, then press Start or send the bot any message. The chat is detected through `getUpdates`, using a one-time deep-link code, with any message sent after Connect as a fallback. Manual chat ID entry is kept as a fallback.
+
+Verified: 60 backend tests pass, of which 40 are new. On the running Docker stack the migration applied over existing data, the scheduler started, and the real Telegram API's error for an invalid token reaches the UI as a clear message. The user confirmed that a real test message was delivered to Telegram.
+
+
+## Phase 2: Status history, tags, global search
+
+- [ ] `Comment.isSystem` and an automatic status-change entry (+ optional Telegram message)
+- [ ] Tags (many-to-many with Application), dashboard filter
+- [ ] `GET /api/search` and a ⌘K command palette
+
+## Phase 3: Academic profile and eligibility
+
+- [ ] `AcademicProfile`, `TestScore`, and a profile section in settings
+- [ ] Program minimum requirements and eligibility badges
+
+## Phase 4: Scholarships, email snippets, relocation checklist
+
+- [ ] `Scholarship` tracker page, included in Telegram reminders
+- [ ] `EmailSnippet` with variable substitution and a copy button
+- [ ] `Application.relocationChecklist`, shown when an application reaches `OFFER`

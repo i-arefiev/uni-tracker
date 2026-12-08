@@ -1,12 +1,68 @@
 import { randomUUID } from 'node:crypto';
 import { buildApp, type App } from '../src/app.js';
 import { loadEnv } from '../src/config/env.js';
+import type {
+  TelegramBotInfo,
+  TelegramCallResult,
+  TelegramResult,
+  TelegramSender,
+  TelegramUpdate,
+} from '../src/services/telegram.js';
 
-export async function createTestApp(): Promise<App> {
-  const app = await buildApp({ env: loadEnv(), logger: false });
+/** Records messages instead of calling Telegram; can be told to fail. */
+export class FakeTelegram implements TelegramSender {
+  sent: Array<{ token: string; chatId: string; html: string }> = [];
+  nextResults: TelegramResult[] = [];
+  /** Messages users "sent" to each bot token, returned by getUpdates. */
+  inbox = new Map<string, TelegramUpdate[]>();
+  invalidTokens = new Set<string>();
+
+  async sendMessage(token: string, chatId: string, html: string): Promise<TelegramResult> {
+    const result = this.nextResults.shift() ?? { ok: true };
+    if (result.ok) this.sent.push({ token, chatId, html });
+    return result;
+  }
+
+  async getMe(token: string): Promise<TelegramCallResult<TelegramBotInfo>> {
+    if (this.invalidTokens.has(token)) {
+      return { ok: false, code: 'INVALID_TOKEN', description: 'Unauthorized' };
+    }
+    return { ok: true, result: { id: 1, username: 'unitracker_test_bot', first_name: 'Test Bot' } };
+  }
+
+  async getUpdates(token: string): Promise<TelegramCallResult<TelegramUpdate[]>> {
+    return { ok: true, result: this.inbox.get(token) ?? [] };
+  }
+
+  /** Simulates a user pressing Start on a deep link (or typing a message). */
+  receive(token: string, chatId: number, text: string, firstName = 'Ada', date = new Date()) {
+    const list = this.inbox.get(token) ?? [];
+    list.push({
+      update_id: list.length + 1,
+      message: {
+        date: Math.floor(date.getTime() / 1000),
+        text,
+        chat: { id: chatId, type: 'private', first_name: firstName },
+      },
+    });
+    this.inbox.set(token, list);
+  }
+
+  to(chatId: string) {
+    return this.sent.filter((m) => m.chatId === chatId);
+  }
+}
+
+export async function createTestApp(options: { telegram?: TelegramSender } = {}): Promise<App> {
+  const app = await buildApp({ env: loadEnv(), logger: false, telegram: options.telegram });
   await app.ready();
   return app;
 }
+
+/** A syntactically valid (fake) bot token. */
+export const fakeBotToken = (id = '123456789') => `${id}:AAH${'x'.repeat(32)}`;
+/** A random numeric chat id, so tests can find their own messages. */
+export const randomChatId = () => String(Math.floor(1e9 + Math.random() * 9e9));
 
 export interface TestUser {
   id: string;
