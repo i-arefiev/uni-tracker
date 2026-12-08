@@ -21,6 +21,7 @@ import authRoutes from './routes/auth.js';
 import { commentRoutes, nestedCommentRoutes } from './routes/comments.js';
 import { documentRoutes, nestedDocumentRoutes } from './routes/documents.js';
 import { nestedProgramRoutes, programRoutes } from './routes/programs.js';
+import profileRoutes from './routes/profile.js';
 import searchRoutes from './routes/search.js';
 import settingsRoutes from './routes/settings.js';
 import tagRoutes from './routes/tags.js';
@@ -155,6 +156,7 @@ export async function buildApp({ env, prisma, telegram, logger }: BuildAppOption
         { name: 'documents' },
         { name: 'tags' },
         { name: 'search' },
+        { name: 'profile' },
         { name: 'settings' },
         { name: 'system' },
       ],
@@ -194,6 +196,7 @@ export async function buildApp({ env, prisma, telegram, logger }: BuildAppOption
       await api.register(settingsRoutes, { prefix: '/settings' });
       await api.register(tagRoutes, { prefix: '/tags' });
       await api.register(searchRoutes, { prefix: '/search' });
+      await api.register(profileRoutes, { prefix: '/profile' });
     },
     { prefix: '/api' },
   );

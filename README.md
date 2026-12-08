@@ -20,6 +20,7 @@ The whole stack, including PostgreSQL, runs in Docker with one command.
 - **Status history**: every status change is logged in the activity feed automatically, and can optionally be sent to Telegram.
 - **Tags**: colored labels (e.g. "Dream", "Safety") on applications, with a tag filter on the dashboard.
 - **Global search**: press **⌘K / Ctrl+K** to search universities, programs, applications, comments and file names, with keyboard navigation.
+- **Academic profile & eligibility**: store your GPA and test scores (IELTS, TOEFL, GRE, GMAT, …, with section scores and expiry dates) in Settings. Programs can set a minimum GPA and language score. Each program card and application then shows a **Meets requirements / Below threshold / Missing scores** badge. A score only counts if it is still valid on the program's deadline.
 - **Multi-user**: each account's data is strictly isolated. Registration can be closed once your accounts exist.
 - **API docs**: an OpenAPI/Swagger UI at `/api/docs`.
 
@@ -177,6 +178,7 @@ The backend has integration tests that boot the full Fastify app against a real 
 - uploading, downloading and deleting files attached to comments, including disk cleanup and rejection of invalid files
 - notification settings (token encryption and masking), the Telegram client's error handling, and the reminder schedule: timezones, catch-up, no duplicates, retries and exclusions. Telegram itself is replaced by a fake
 - status history (system comments and Telegram), tags (CRUD, isolation, filtering) and global search
+- the eligibility rules (GPA scales, best valid score, expiry on the deadline), the profile API, and eligibility in program and application responses
 
 ```bash
 cd backend
@@ -203,6 +205,7 @@ Authenticate with `POST /api/auth/login`. The response sets an httpOnly cookie a
 | Documents    | `GET/POST /applications/:id/documents`, `GET/PATCH/DELETE /documents/:id`, `GET /documents/:id/download`    |
 | Tags         | `GET/POST /tags`, `PATCH/DELETE /tags/:id`; set an application's tags with `tagIds` on `PATCH /applications/:id` |
 | Search       | `GET /search?q=` (grouped results)                                                                          |
+| Profile      | `GET/PUT /profile`, `POST /profile/test-scores`, `PATCH/DELETE /profile/test-scores/:id`                     |
 | Settings     | `GET/PUT /settings/notifications`, `POST /settings/notifications/test`, `POST /settings/notifications/connect[/check]` |
 
 ## Security

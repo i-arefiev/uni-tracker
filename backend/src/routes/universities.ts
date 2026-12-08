@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { requireUniversity } from '../lib/access.js';
 import { deleteWithFiles } from '../services/cleanup.js';
+import { loadEligibilityContext, withEligibility } from '../services/eligibility.js';
 import { idParams } from '../schemas/common.js';
 import {
   createUniversityBody,
@@ -79,7 +80,8 @@ const universityRoutes: FastifyPluginAsyncZod = async (app) => {
     },
     async (request) => {
       await requireUniversity(app.prisma, request.user.id, request.params.id);
-      return app.prisma.university.findUniqueOrThrow({
+      const ctx = await loadEligibilityContext(app.prisma, request.user.id);
+      const university = await app.prisma.university.findUniqueOrThrow({
         where: { id: request.params.id },
         include: {
           programs: {
@@ -94,6 +96,10 @@ const universityRoutes: FastifyPluginAsyncZod = async (app) => {
           },
         },
       });
+      return {
+        ...university,
+        programs: university.programs.map((p) => withEligibility(p, ctx)),
+      };
     },
   );
 

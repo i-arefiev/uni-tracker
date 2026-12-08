@@ -62,6 +62,8 @@ model User {
   notificationSettings NotificationSettings?
   notificationLogs     NotificationLog[]
   tags                 Tag[]
+  academicProfile      AcademicProfile?
+  testScores           TestScore[]
 
   @@map("users")
 }
@@ -100,6 +102,11 @@ model Program {
   requirementsNotes String?   @db.Text
   /// Checklist of required documents: [{ id: string, title: string, completed: boolean }]
   requiredDocs      Json      @default("[]")
+  /// Minimum GPA, on the user's GPA scale.
+  minGpa            Float?
+  /// Language test the program accepts, e.g. "IELTS" (matched case-insensitively).
+  minLanguageTest   String?
+  minLanguageScore  Float?
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
@@ -223,4 +230,36 @@ model Tag {
 
   @@unique([userId, name])
   @@map("tags")
+}
+
+model AcademicProfile {
+  userId    String   @id @db.Uuid
+  gpa       Float?
+  gpaScale  Float    @default(4)
+  notes     String?  @db.Text
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("academic_profiles")
+}
+
+model TestScore {
+  id                   String    @id @default(uuid()) @db.Uuid
+  userId               String    @db.Uuid
+  /// Free text such as IELTS, TOEFL, GRE, GMAT.
+  testType             String
+  score                Float
+  /// Optional section scores: { "Listening": 7.5, ... }
+  subscores            Json?
+  testDate             DateTime?
+  expiryDate           DateTime?
+  institutionCodeNotes String?   @db.Text
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("test_scores")
 }

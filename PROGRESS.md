@@ -63,10 +63,25 @@ Verified: 60 backend tests pass, of which 40 are new. On the running Docker stac
 - [x] Tests: status history (+ Telegram), tags (CRUD, isolation, filter, foreign tag rejected), search (all groups, isolation)
 - [x] README, lint/typecheck/build, commit and push
 
-## Phase 3: Academic profile and eligibility
+## Phase 3: Academic profile and eligibility (branch `phase-3-eligibility`)
 
-- [ ] `AcademicProfile`, `TestScore`, and a profile section in settings
-- [ ] Program minimum requirements and eligibility badges
+### Decisions
+
+- **Profile:** one `AcademicProfile` per user, holding `gpa` (optional), `gpaScale` (default 4.0) and `notes`. It is created on first save (upsert). `GET /api/profile` returns the profile, using defaults if none has been saved yet, together with the user's test scores.
+- **Test scores:** `testType` is free text with suggestions (IELTS, TOEFL, GRE, GMAT, Duolingo, TestDaF, …), so less common tests also work. Test types are matched case-insensitively. `subscores` is an optional `{ name: number }` object; the UI offers preset sections per test (for example L/R/W/S for IELTS/TOEFL). It also stores `testDate`, `expiryDate` and `institutionCodeNotes`.
+- **Program requirements:** optional `minGpa`, `minLanguageTest` and `minLanguageScore`. `minGpa` is read on the user's GPA scale. If it is larger than the user's scale (e.g. 85 against 4.0), the scales differ and the check is reported as "can't compare" rather than failed.
+- **Eligibility is computed on the server** by one pure function, `evaluateEligibility`, and attached as `eligibility` to programs in `GET /universities/:id`, `GET /universities/:id/programs` and `GET /programs/:id`, and to `GET /applications/:id`. Result: `status` is `NONE` (no requirements), `MEETS`, `BELOW` (any check failed) or `INCOMPLETE` (nothing failed, but data is missing), plus a list of per-check results with a short explanation.
+- **Language check:** uses the user's best score of the matching test that is still valid on the program deadline (today if there is no deadline). An expired score counts as failed, with the reason given. A minimum score without a test type is ignored.
+- **Badges:** "Meets requirements" (green), "Below threshold" (amber) and "Missing scores" (gray), with the per-check details on hover/click. They appear on program cards (university page) and in the application header. There is no badge when a program has no requirements.
+
+### Tasks
+
+- [x] Prisma: `AcademicProfile`, `TestScore`, `Program.minGpa/minLanguageTest/minLanguageScore`, migration
+- [x] `services/eligibility.ts` + attach to program and application responses
+- [x] Profile API: `GET/PUT /api/profile`, `POST /api/profile/test-scores`, `PATCH/DELETE /api/profile/test-scores/:id`
+- [x] Frontend: profile and test-score cards in Settings; requirement fields in the program form; eligibility badge on program cards and the application page
+- [x] Tests: eligibility unit tests (scales, expiry, best score, statuses), profile API (upsert, scores CRUD, isolation), eligibility in responses
+- [x] README, lint/typecheck/build, commit and push
 
 ## Phase 4: Scholarships, email snippets, relocation checklist
 

@@ -7,8 +7,10 @@ import { Dialog } from '@/components/ui/dialog';
 import { Field, Input, Select, Textarea } from '@/components/ui/input';
 import { ErrorMessage } from '@/components/ui/misc';
 import { useToast } from '@/components/ui/toast';
-import { DEGREE_LABEL, DEGREES } from '@/lib/constants';
+import { DEGREE_LABEL, DEGREES, TEST_TYPES } from '@/lib/constants';
 import { toDateInput } from '@/lib/utils';
+
+const toNumber = (v: string) => (v.trim() === '' ? null : Number(v));
 
 interface Props {
   open: boolean;
@@ -53,6 +55,9 @@ function ProgramForm({
     tuitionInfo: program?.tuitionInfo ?? '',
     scholarshipInfo: program?.scholarshipInfo ?? '',
     requirementsNotes: program?.requirementsNotes ?? '',
+    minGpa: program?.minGpa?.toString() ?? '',
+    minLanguageTest: program?.minLanguageTest ?? '',
+    minLanguageScore: program?.minLanguageScore?.toString() ?? '',
   });
   const [checklist, setChecklist] = useState<DraftChecklistItem[]>(program?.requiredDocs ?? []);
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) =>
@@ -62,6 +67,8 @@ function ProgramForm({
     e.preventDefault();
     const body: ProgramInput = {
       ...form,
+      minGpa: toNumber(form.minGpa),
+      minLanguageScore: form.minLanguageTest.trim() ? toNumber(form.minLanguageScore) : null,
       requiredDocs: checklist.filter((c) => c.title.trim()),
     };
     if (program) await update.mutateAsync({ id: program.id, ...body });
@@ -127,6 +134,57 @@ function ProgramForm({
           />
         </Field>
       </div>
+      <fieldset>
+        <legend className="mb-1.5 text-sm font-medium text-zinc-700">
+          Minimum requirements{' '}
+          <span className="font-normal text-zinc-500">· optional, compared with your profile</span>
+        </legend>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <Field label="Min GPA (your scale)" htmlFor="p-min-gpa">
+            <Input
+              id="p-min-gpa"
+              type="number"
+              inputMode="decimal"
+              min={0}
+              max={1000}
+              step="any"
+              value={form.minGpa}
+              onChange={set('minGpa')}
+              placeholder="3.0"
+            />
+          </Field>
+          <Field label="Language test" htmlFor="p-min-test">
+            <Input
+              id="p-min-test"
+              list="p-test-types"
+              value={form.minLanguageTest}
+              onChange={set('minLanguageTest')}
+              maxLength={50}
+              placeholder="IELTS"
+            />
+            <datalist id="p-test-types">
+              {TEST_TYPES.map((t) => (
+                <option key={t} value={t} />
+              ))}
+            </datalist>
+          </Field>
+          <Field label="Min score" htmlFor="p-min-score">
+            <Input
+              id="p-min-score"
+              type="number"
+              inputMode="decimal"
+              min={0}
+              max={1000}
+              step="any"
+              value={form.minLanguageScore}
+              onChange={set('minLanguageScore')}
+              placeholder="6.5"
+              required={false}
+              disabled={!form.minLanguageTest.trim()}
+            />
+          </Field>
+        </div>
+      </fieldset>
       <Field label="Requirements notes" htmlFor="p-req">
         <Textarea
           id="p-req"

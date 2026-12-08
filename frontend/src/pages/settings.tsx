@@ -3,13 +3,16 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   useCheckTelegramConnect,
   useNotificationSettings,
+  useProfile,
   useSendTestNotification,
   useStartTelegramConnect,
   useUpdateNotificationSettings,
   type TelegramConnectStart,
 } from '@/api/hooks';
 import type { NotificationSettings } from '@/api/types';
+import { useLocation } from 'react-router-dom';
 import { PageHeader } from '@/components/layout/app-layout';
+import { AcademicProfileCard, TestScoresCard } from '@/components/profile-settings';
 import { Button, buttonClasses } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, Input, Select } from '@/components/ui/input';
@@ -25,20 +28,40 @@ const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone |
 
 export default function SettingsPage() {
   const settings = useNotificationSettings();
+  const profile = useProfile();
+  const { hash } = useLocation();
+  const ready = !settings.isLoading && !profile.isLoading;
+
+  // Links such as /settings#profile scroll to their section once it has rendered.
+  useEffect(() => {
+    if (ready && hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [ready, hash]);
+
   return (
     <div className="max-w-3xl">
       <PageHeader
         title="Settings"
-        description="Configure how UniTracker keeps you on top of deadlines."
+        description="Your academic profile and how UniTracker keeps you on top of deadlines."
       />
-      <ErrorMessage error={settings.error} />
-      {settings.isLoading ? (
+      <ErrorMessage error={settings.error ?? profile.error} />
+      {!ready ? (
         <PageLoader />
       ) : (
-        settings.data && (
-          // Re-mount when the server state changes so the form starts from fresh values.
-          <TelegramCard key={settings.data.updatedAt ?? 'new'} settings={settings.data} />
-        )
+        <div className="space-y-6">
+          {profile.data && (
+            <>
+              <AcademicProfileCard
+                key={`${profile.data.gpa}-${profile.data.gpaScale}-${profile.data.notes}`}
+                profile={profile.data}
+              />
+              <TestScoresCard scores={profile.data.testScores} />
+            </>
+          )}
+          {settings.data && (
+            // Re-mount when the server state changes so the form starts from fresh values.
+            <TelegramCard key={settings.data.updatedAt ?? 'new'} settings={settings.data} />
+          )}
+        </div>
       )}
     </div>
   );

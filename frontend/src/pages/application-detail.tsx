@@ -12,6 +12,7 @@ import { ActivityFeed } from '@/components/activity-feed';
 import { DeadlineText, StatusBadge } from '@/components/badges';
 import { DocumentPreviewDialog } from '@/components/document-preview';
 import { DocumentsTab } from '@/components/documents-tab';
+import { EligibilityBadge } from '@/components/eligibility';
 import { TagPicker } from '@/components/tags';
 import { PageHeader } from '@/components/layout/app-layout';
 import { Badge } from '@/components/ui/badge';
@@ -127,6 +128,7 @@ function ApplicationView({ application: a }: { application: ApplicationDetail })
               <span>{[university.city, university.country].filter(Boolean).join(', ')}</span>
             )}
             <Badge>{DEGREE_LABEL[a.program.degree]}</Badge>
+            <EligibilityBadge eligibility={a.eligibility} />
             {university.portalUrl && (
               <a
                 href={university.portalUrl}

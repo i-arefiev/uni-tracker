@@ -26,6 +26,7 @@ import { DeadlineText, PriorityBadge, StatusBadge } from '@/components/badges';
 import { PageHeader } from '@/components/layout/app-layout';
 import { MarkdownEditor, MarkdownView } from '@/components/markdown';
 import { NewApplicationDialog } from '@/components/new-application';
+import { EligibilityBadge } from '@/components/eligibility';
 import { ProgramFormDialog } from '@/components/program-form';
 import { UniversityFormDialog } from '@/components/university-form';
 import { Badge } from '@/components/ui/badge';
@@ -372,6 +373,7 @@ function ProgramCard({
           <h3 className="font-medium text-zinc-900">{p.name}</h3>
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-500">
             <Badge>{DEGREE_LABEL[p.degree]}</Badge>
+            <EligibilityBadge eligibility={p.eligibility} />
             {p.language && (
               <span className="inline-flex items-center gap-1">
                 <Languages className="h-3.5 w-3.5" /> {p.language}
@@ -424,6 +426,12 @@ function ProgramCard({
             <DeadlineText deadline={p.deadline} />
           </dd>
         </div>
+        {p.eligibility && p.eligibility.checks.length > 0 && (
+          <div>
+            <dt className="text-xs text-zinc-500">Minimum</dt>
+            <dd>{p.eligibility.checks.map((c) => c.requirement).join(' · ')}</dd>
+          </div>
+        )}
         {p.tuitionInfo && (
           <div>
             <dt className="text-xs text-zinc-500">Tuition</dt>
