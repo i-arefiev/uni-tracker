@@ -41,6 +41,10 @@ services:
       ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-true}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       UPLOAD_DIR: /app/uploads
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+      NOTIFY_HOUR: ${NOTIFY_HOUR:-9}
+      NOTIFICATIONS_CRON_ENABLED: ${NOTIFICATIONS_CRON_ENABLED:-true}
+      APP_URL: ${APP_URL:-}
     volumes:
       - uploads_data:/app/uploads
     networks:

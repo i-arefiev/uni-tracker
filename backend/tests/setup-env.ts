@@ -8,3 +8,5 @@ process.env.MAX_FILE_SIZE_MB = '1';
 process.env.AUTH_RATE_LIMIT = '1000';
 process.env.ALLOW_REGISTRATION = 'true';
 process.env.LOG_LEVEL = 'silent';
+process.env.NOTIFICATIONS_CRON_ENABLED = 'false';
+process.env.NOTIFY_HOUR = '9';

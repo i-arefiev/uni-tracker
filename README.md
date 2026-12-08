@@ -16,6 +16,7 @@ The whole stack, including PostgreSQL, runs in Docker with one command.
 - **Activity feed**: a chronological, Markdown-formatted log per application, where you can **attach one or more files** (PDF, DOCX, PNG, JPG, TXT) to a comment.
 - **Unified Documents tab**: every file of an application in one place. That covers files uploaded directly and files attached to comments, with their category and the comment and date they came from.
 - **File handling**: download files under their original name, preview PDFs and images in the browser, re-categorize files, and delete them. Deleting a document, comment, application, program or university also removes the files from disk.
+- **Telegram deadline reminders**: connect your own Telegram bot in Settings and get a message 30, 14, 7, 3 or 1 days before each application deadline, counted in your timezone. Reminders are never sent twice. If the server was down on a reminder day, the reminder is sent late instead of being skipped.
 - **Multi-user**: each account's data is strictly isolated. Registration can be closed once your accounts exist.
 - **API docs**: an OpenAPI/Swagger UI at `/api/docs`.
 
@@ -84,6 +85,15 @@ docker run --rm -v unitracker_uploads_data:/data -v "$PWD":/backup alpine \
   tar czf /backup/uploads-$(date +%F).tgz -C /data .
 ```
 
+### Telegram reminders
+
+1. In Telegram, open **@BotFather**, send `/newbot`, and copy the bot token.
+2. Open **@userinfobot** to get your numeric Chat ID.
+3. Open your new bot and press **Start**, so the bot is allowed to message you.
+4. In UniTracker, go to **Settings → Telegram notifications**. Enter the token and Chat ID, pick the reminder days and your timezone, then press **Send test message**.
+
+An hourly job checks deadlines and sends at most one message per reminder interval. If you move a program's deadline, its reminders start over. Tokens are stored encrypted (AES-256-GCM) and the API only ever returns them masked. Set `ENCRYPTION_KEY` so you can rotate `JWT_SECRET` without making users re-enter their tokens.
+
 ### Running behind HTTPS
 
 Put your TLS-terminating proxy (Caddy, Traefik, nginx, …) in front of the published port, and set `COOKIE_SECURE=true` in `.env` so the session cookie is only sent over HTTPS.
@@ -104,6 +114,10 @@ All settings live in `.env` (see [.env.example](.env.example)).
 | `COOKIE_SECURE`      | `false`      | Set to `true` when served over HTTPS                                 |
 | `ALLOW_REGISTRATION` | `true`       | Set to `false` to close sign-ups                                     |
 | `LOG_LEVEL`          | `info`       | Backend log level                                                    |
+| `ENCRYPTION_KEY`     | _(derived)_  | Key for encrypting stored Telegram bot tokens. If empty, it is derived from `JWT_SECRET` |
+| `NOTIFY_HOUR`        | `9`          | Local hour (in each user's timezone) from which reminders are sent    |
+| `NOTIFICATIONS_CRON_ENABLED` | `true` | Run the hourly reminder scheduler                                  |
+| `APP_URL`            | _(empty)_    | Public URL of this instance, used for links in reminders             |
 
 Nginx accepts request bodies up to 50 MB. A single request can carry up to 10 files, and each file is limited to `MAX_FILE_SIZE_MB`. If you raise `MAX_FILE_SIZE_MB` above about 45, also raise `client_max_body_size` in [frontend/nginx.conf](frontend/nginx.conf).
 
@@ -157,6 +171,7 @@ The backend has integration tests that boot the full Fastify app against a real 
 - per-user data isolation
 - dashboard filtering and sorting
 - uploading, downloading and deleting files attached to comments, including disk cleanup and rejection of invalid files
+- notification settings (token encryption and masking), the Telegram client's error handling, and the reminder schedule: timezones, catch-up, no duplicates, retries and exclusions. Telegram itself is replaced by a fake
 
 ```bash
 cd backend
@@ -181,6 +196,7 @@ Authenticate with `POST /api/auth/login`. The response sets an httpOnly cookie a
 | Applications | `GET/POST /applications` (filters: `status`, `country`, `q`, `sort`), `GET/PATCH/DELETE /applications/:id`  |
 | Comments     | `GET/POST /applications/:id/comments` (JSON or multipart with files), `PATCH/DELETE /comments/:id`          |
 | Documents    | `GET/POST /applications/:id/documents`, `GET/PATCH/DELETE /documents/:id`, `GET /documents/:id/download`    |
+| Settings     | `GET/PUT /settings/notifications`, `POST /settings/notifications/test`                                      |
 
 ## Security
 
@@ -198,10 +214,10 @@ Authenticate with `POST /api/auth/login`. The response sets an httpOnly cookie a
 │   ├── prisma/               # schema.prisma + migrations
 │   ├── src/
 │   │   ├── config/env.ts     # Zod-validated environment
-│   │   ├── plugins/auth.ts   # JWT cookie/bearer auth
+│   │   ├── plugins/          # JWT cookie/bearer auth, reminder scheduler
 │   │   ├── routes/           # auth, universities, programs, applications, comments, documents
 │   │   ├── schemas/          # Zod request schemas
-│   │   ├── services/         # file storage, upload parsing, file-type validation, cleanup
+│   │   ├── services/         # file storage & validation, cleanup, Telegram, reminders, encryption
 │   │   ├── app.ts            # Fastify app factory
 │   │   └── server.ts         # entry point
 │   ├── tests/                # Vitest integration tests

@@ -135,3 +135,26 @@ export interface ApplicationFilters {
   includeArchived?: boolean;
   sort?: 'deadline' | 'updated' | 'created' | 'university' | 'status';
 }
+
+export interface NotificationSettings {
+  telegramEnabled: boolean;
+  hasBotToken: boolean;
+  telegramBotTokenMasked: string | null;
+  botTokenNeedsReentry: boolean;
+  telegramChatId: string | null;
+  reminderDays: number[];
+  notifyOnStatusChange: boolean;
+  timezone: string;
+  /** Local hour from which the server sends daily reminders. */
+  notifyHour: number;
+  updatedAt: string | null;
+}
+
+export interface NotificationSettingsInput {
+  telegramEnabled?: boolean;
+  telegramBotToken?: string | null;
+  telegramChatId?: string | null;
+  reminderDays?: number[];
+  notifyOnStatusChange?: boolean;
+  timezone?: string;
+}

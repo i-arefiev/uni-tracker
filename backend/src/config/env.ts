@@ -4,6 +4,10 @@ const booleanString = z
   .enum(['true', 'false', '1', '0', 'yes', 'no'])
   .transform((v) => v === 'true' || v === '1' || v === 'yes');
 
+/** Treats an empty string (e.g. `KEY=` in compose) as "not set". */
+const optionalString = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((v) => (v === '' ? undefined : v), schema.optional());
+
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   HOST: z.string().default('0.0.0.0'),
@@ -26,6 +30,24 @@ export const envSchema = z.object({
   /** Maximum number of files accepted in a single upload request. */
   MAX_FILES_PER_REQUEST: z.coerce.number().int().min(1).max(50).default(10),
   UPLOAD_DIR: z.string().default('./uploads'),
+
+  /**
+   * Key for encrypting secrets at rest (Telegram bot tokens). When unset, a key is
+   * derived from JWT_SECRET — rotating JWT_SECRET then requires re-entering tokens.
+   */
+  ENCRYPTION_KEY: optionalString(
+    z.string().min(32, 'ENCRYPTION_KEY must be at least 32 characters long'),
+  ),
+
+  /** Run the reminder scheduler inside this process. */
+  NOTIFICATIONS_CRON_ENABLED: booleanString.default(true),
+  /** Cron expression for the reminder check (default: every hour at minute 5). */
+  NOTIFICATIONS_CRON: z.string().default('5 * * * *'),
+  /** Local hour (0–23, in each user's timezone) from which daily reminders are sent. */
+  NOTIFY_HOUR: z.coerce.number().int().min(0).max(23).default(9),
+  TELEGRAM_API_URL: z.url().default('https://api.telegram.org'),
+  /** Public URL of this instance, used for links in notifications (optional). */
+  APP_URL: optionalString(z.url()),
 
   /** Optional comma-separated list of origins allowed for CORS (not needed behind Nginx). */
   CORS_ORIGIN: z.string().optional(),

@@ -13,6 +13,7 @@ import UniversitiesPage from '@/pages/universities';
 // Detail pages pull in the Markdown renderer, so load them on demand.
 const UniversityDetailPage = lazy(() => import('@/pages/university-detail'));
 const ApplicationDetailPage = lazy(() => import('@/pages/application-detail'));
+const SettingsPage = lazy(() => import('@/pages/settings'));
 
 export default function App() {
   return (
@@ -30,6 +31,7 @@ export default function App() {
                 <Route path="/universities" element={<UniversitiesPage />} />
                 <Route path="/universities/:id" element={<UniversityDetailPage />} />
                 <Route path="/applications/:id" element={<ApplicationDetailPage />} />
+                <Route path="/settings" element={<SettingsPage />} />
                 <Route path="*" element={<NotFoundPage />} />
               </Route>
             </Route>

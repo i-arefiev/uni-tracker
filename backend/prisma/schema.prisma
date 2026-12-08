@@ -44,6 +44,11 @@ enum DocumentCategory {
   OTHER
 }
 
+enum NotificationEntityType {
+  APPLICATION
+  SCHOLARSHIP
+}
+
 model User {
   id           String   @id @default(uuid()) @db.Uuid
   email        String   @unique
@@ -51,9 +56,11 @@ model User {
   name         String
   createdAt    DateTime @default(now())
 
-  universities University[]
-  applications Application[]
-  documents    Document[]
+  universities         University[]
+  applications         Application[]
+  documents            Document[]
+  notificationSettings NotificationSettings?
+  notificationLogs     NotificationLog[]
 
   @@map("users")
 }
@@ -161,4 +168,39 @@ model Document {
   @@index([commentId])
   @@index([userId])
   @@map("documents")
+}
+
+model NotificationSettings {
+  id                   String   @id @default(uuid()) @db.Uuid
+  userId               String   @unique @db.Uuid
+  telegramEnabled      Boolean  @default(false)
+  /// AES-256-GCM encrypted bot token ("v1:<iv>:<tag>:<ciphertext>", base64url). Never returned by the API.
+  telegramBotToken     String?
+  telegramChatId       String?
+  /// Days before a deadline on which reminders are sent.
+  reminderDays         Int[]    @default([14, 7, 3, 1])
+  notifyOnStatusChange Boolean  @default(false)
+  /// IANA timezone used to count days and pick the send hour.
+  timezone             String   @default("UTC")
+  updatedAt            DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_settings")
+}
+
+/// One row per reminder sent; the unique key prevents duplicate alerts across restarts.
+model NotificationLog {
+  id         String                 @id @default(uuid()) @db.Uuid
+  userId     String                 @db.Uuid
+  entityType NotificationEntityType
+  entityId   String                 @db.Uuid
+  daysBefore Int
+  sentAt     DateTime               @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, entityType, entityId, daysBefore])
+  @@index([entityType, entityId])
+  @@map("notification_logs")
 }

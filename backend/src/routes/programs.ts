@@ -87,11 +87,27 @@ export const programRoutes: FastifyPluginAsyncZod = async (app) => {
     '/:id',
     { schema: { tags, summary: 'Update a program', params: idParams, body: updateProgramBody } },
     async (request) => {
-      await requireProgram(app.prisma, request.user.id, request.params.id);
+      const current = await requireProgram(app.prisma, request.user.id, request.params.id);
       const { requiredDocs, ...rest } = request.body;
-      return app.prisma.program.update({
-        where: { id: request.params.id },
-        data: { ...rest, requiredDocs: normalizeChecklist(requiredDocs) },
+      const deadlineChanged =
+        rest.deadline !== undefined &&
+        (rest.deadline?.getTime() ?? null) !== (current.deadline?.getTime() ?? null);
+
+      return app.prisma.$transaction(async (tx) => {
+        if (deadlineChanged) {
+          // Reminders follow the new deadline: forget the ones sent for the old date.
+          const applications = await tx.application.findMany({
+            where: { programId: current.id },
+            select: { id: true },
+          });
+          await tx.notificationLog.deleteMany({
+            where: { entityType: 'APPLICATION', entityId: { in: applications.map((a) => a.id) } },
+          });
+        }
+        return tx.program.update({
+          where: { id: request.params.id },
+          data: { ...rest, requiredDocs: normalizeChecklist(requiredDocs) },
+        });
       });
     },
   );

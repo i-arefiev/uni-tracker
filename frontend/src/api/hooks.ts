@@ -10,6 +10,8 @@ import type {
   Comment,
   DocumentCategory,
   DocumentFile,
+  NotificationSettings,
+  NotificationSettingsInput,
   Program,
   ServerConfig,
   University,
@@ -29,6 +31,7 @@ export const qk = {
   application: (id: string) => ['application', id] as const,
   comments: (applicationId: string) => ['comments', applicationId] as const,
   documents: (applicationId: string) => ['documents', applicationId] as const,
+  notificationSettings: ['settings', 'notifications'] as const,
 };
 
 // ── Auth ─────────────────────────────────────────────────────────────────────
@@ -350,5 +353,30 @@ export function useDeleteDocument(applicationId: string) {
   return useMutation({
     mutationFn: (id: string) => api<void>(`/documents/${id}`, { method: 'DELETE' }),
     onSuccess: invalidate,
+  });
+}
+
+// ── Settings ─────────────────────────────────────────────────────────────────
+
+export function useNotificationSettings() {
+  return useQuery({
+    queryKey: qk.notificationSettings,
+    queryFn: () => api<NotificationSettings>('/settings/notifications'),
+  });
+}
+
+export function useUpdateNotificationSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: NotificationSettingsInput) =>
+      api<NotificationSettings>('/settings/notifications', { method: 'PUT', body }),
+    onSuccess: (data) => qc.setQueryData(qk.notificationSettings, data),
+  });
+}
+
+export function useSendTestNotification() {
+  return useMutation({
+    mutationFn: (body: { telegramBotToken?: string; telegramChatId?: string }) =>
+      api<{ ok: true }>('/settings/notifications/test', { method: 'POST', body }),
   });
 }
