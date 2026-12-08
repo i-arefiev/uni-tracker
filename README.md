@@ -16,11 +16,14 @@ The whole stack, including PostgreSQL, runs in Docker with one command.
 - **Activity feed**: a chronological, Markdown-formatted log per application, where you can **attach one or more files** (PDF, DOCX, PNG, JPG, TXT) to a comment.
 - **Unified Documents tab**: every file of an application in one place. That covers files uploaded directly and files attached to comments, with their category and the comment and date they came from.
 - **File handling**: download files under their original name, preview PDFs and images in the browser, re-categorize files, and delete them. Deleting a document, comment, application, program or university also removes the files from disk.
-- **Telegram deadline reminders**: connect your own Telegram bot in Settings and get a message 30, 14, 7, 3 or 1 days before each application deadline, counted in your timezone. Reminders are never sent twice. If the server was down on a reminder day, the reminder is sent late instead of being skipped.
+- **Telegram deadline reminders**: connect your own Telegram bot in Settings and get a message 30, 14, 7, 3 or 1 days before each application and scholarship deadline, counted in your timezone. Reminders are never sent twice. If the server was down on a reminder day, the reminder is sent late instead of being skipped.
 - **Status history**: every status change is logged in the activity feed automatically, and can optionally be sent to Telegram.
 - **Tags**: colored labels (e.g. "Dream", "Safety") on applications, with a tag filter on the dashboard.
 - **Global search**: press **⌘K / Ctrl+K** to search universities, programs, applications, comments and file names, with keyboard navigation.
 - **Academic profile & eligibility**: store your GPA and test scores (IELTS, TOEFL, GRE, GMAT, …, with section scores and expiry dates) in Settings. Programs can set a minimum GPA and language score. Each program card and application then shows a **Meets requirements / Below threshold / Missing scores** badge. A score only counts if it is still valid on the program's deadline.
+- **Scholarships**: a separate tracker for grants and stipends, with provider, amount, deadline, status, link and notes. A scholarship can be linked to an application, and scholarship deadlines are included in the Telegram reminders.
+- **Email templates**: reusable emails with `{{university}}`, `{{program}}`, `{{coordinator}}` and other placeholders. They are filled in from the application page, with one-click copy and an "Open in email app" link.
+- **Relocation & visa checklist**: when an application reaches **Offer**, a checklist appears on its page with Apostille, visa appointment, proof of funds, health insurance, housing and more. You can tick, add and remove steps.
 - **Multi-user**: each account's data is strictly isolated. Registration can be closed once your accounts exist.
 - **API docs**: an OpenAPI/Swagger UI at `/api/docs`.
 
@@ -178,6 +181,7 @@ The backend has integration tests that boot the full Fastify app against a real 
 - uploading, downloading and deleting files attached to comments, including disk cleanup and rejection of invalid files
 - notification settings (token encryption and masking), the Telegram client's error handling, and the reminder schedule: timezones, catch-up, no duplicates, retries and exclusions. Telegram itself is replaced by a fake
 - status history (system comments and Telegram), tags (CRUD, isolation, filtering) and global search
+- scholarships (CRUD, isolation, application links) and their reminders, email snippets, and the relocation checklist defaults
 - the eligibility rules (GPA scales, best valid score, expiry on the deadline), the profile API, and eligibility in program and application responses
 
 ```bash
@@ -203,9 +207,11 @@ Authenticate with `POST /api/auth/login`. The response sets an httpOnly cookie a
 | Applications | `GET/POST /applications` (filters: `status`, `country`, `tags`, `q`, `sort`), `GET/PATCH/DELETE /applications/:id`  |
 | Comments     | `GET/POST /applications/:id/comments` (JSON or multipart with files), `PATCH/DELETE /comments/:id`          |
 | Documents    | `GET/POST /applications/:id/documents`, `GET/PATCH/DELETE /documents/:id`, `GET /documents/:id/download`    |
-| Tags         | `GET/POST /tags`, `PATCH/DELETE /tags/:id`; set an application's tags with `tagIds` on `PATCH /applications/:id` |
+| Tags         | `GET/POST /tags`, `PATCH/DELETE /tags/:id`; set an application's tags with `tagIds` (and the relocation checklist with `relocationChecklist`) on `PATCH /applications/:id` |
 | Search       | `GET /search?q=` (grouped results)                                                                          |
 | Profile      | `GET/PUT /profile`, `POST /profile/test-scores`, `PATCH/DELETE /profile/test-scores/:id`                     |
+| Scholarships | `GET/POST /scholarships` (filters: `status`, `applicationId`), `GET/PATCH/DELETE /scholarships/:id`      |
+| Snippets     | `GET/POST /snippets`, `PATCH/DELETE /snippets/:id`                                                          |
 | Settings     | `GET/PUT /settings/notifications`, `POST /settings/notifications/test`, `POST /settings/notifications/connect[/check]` |
 
 ## Security

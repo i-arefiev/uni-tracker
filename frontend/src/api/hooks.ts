@@ -2,6 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 import type {
   AcademicProfile,
+  EmailSnippet,
+  Scholarship,
+  ScholarshipStatus,
   Application,
   ApplicationDetail,
   ApplicationDocument,
@@ -40,6 +43,9 @@ export const qk = {
   tags: ['tags'] as const,
   search: (q: string) => ['search', q] as const,
   profile: ['profile'] as const,
+  scholarships: (filters: ScholarshipFilters = {}) => ['scholarships', filters] as const,
+  scholarshipsAll: ['scholarships'] as const,
+  snippets: ['snippets'] as const,
 };
 
 // ── Auth ─────────────────────────────────────────────────────────────────────
@@ -126,6 +132,8 @@ function useInvalidateAll() {
     void qc.invalidateQueries({ queryKey: qk.applicationsAll });
     void qc.invalidateQueries({ queryKey: ['university'] });
     void qc.invalidateQueries({ queryKey: ['application'] });
+    // Scholarships show their linked application, which may have changed or been deleted.
+    void qc.invalidateQueries({ queryKey: qk.scholarshipsAll });
   };
 }
 
@@ -205,7 +213,10 @@ export type ApplicationInput = Partial<
     Application,
     'status' | 'appliedAt' | 'applicationNumber' | 'coordinatorContact' | 'resultNotes'
   >
-> & { tagIds?: string[] };
+> & {
+  tagIds?: string[];
+  relocationChecklist?: Array<Partial<ChecklistItem> & { title: string }>;
+};
 
 export function useApplications(filters: ApplicationFilters) {
   return useQuery({
@@ -533,5 +544,77 @@ export function useDeleteTestScore() {
   return useMutation({
     mutationFn: (id: string) => api<void>(`/profile/test-scores/${id}`, { method: 'DELETE' }),
     onSuccess: invalidate,
+  });
+}
+
+// ---- Scholarships ----
+
+export interface ScholarshipFilters {
+  status?: ScholarshipStatus[];
+  applicationId?: string;
+}
+export type ScholarshipInput = Partial<
+  Pick<
+    Scholarship,
+    'name' | 'provider' | 'amount' | 'deadline' | 'status' | 'url' | 'notes' | 'applicationId'
+  >
+>;
+
+export function useScholarships(filters: ScholarshipFilters = {}) {
+  return useQuery({
+    queryKey: qk.scholarships(filters),
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (filters.status?.length) params.set('status', filters.status.join(','));
+      if (filters.applicationId) params.set('applicationId', filters.applicationId);
+      const qs = params.toString();
+      return api<Scholarship[]>(`/scholarships${qs ? `?${qs}` : ''}`);
+    },
+  });
+}
+
+export function useSaveScholarship() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: ScholarshipInput & { id?: string }) =>
+      id
+        ? api<Scholarship>(`/scholarships/${id}`, { method: 'PATCH', body })
+        : api<Scholarship>('/scholarships', { method: 'POST', body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.scholarshipsAll }),
+  });
+}
+
+export function useDeleteScholarship() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<void>(`/scholarships/${id}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.scholarshipsAll }),
+  });
+}
+
+// ---- Email snippets ----
+
+export type SnippetInput = Pick<EmailSnippet, 'title' | 'subject' | 'body'>;
+
+export function useSnippets() {
+  return useQuery({ queryKey: qk.snippets, queryFn: () => api<EmailSnippet[]>('/snippets') });
+}
+
+export function useSaveSnippet() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...body }: Partial<SnippetInput> & { id?: string }) =>
+      id
+        ? api<EmailSnippet>(`/snippets/${id}`, { method: 'PATCH', body })
+        : api<EmailSnippet>('/snippets', { method: 'POST', body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.snippets }),
+  });
+}
+
+export function useDeleteSnippet() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<void>(`/snippets/${id}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.snippets }),
   });
 }

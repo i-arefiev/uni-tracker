@@ -139,6 +139,8 @@ export interface ApplicationDetail extends Application {
   _count: Counts;
   tags: TagRef[];
   eligibility: Eligibility;
+  /** Saved the first time the status becomes OFFER; null before that. */
+  relocationChecklist: ChecklistItem[] | null;
 }
 
 export interface DocumentFile {
@@ -255,4 +257,34 @@ export interface SearchResults {
     programName: string;
     universityName: string;
   }>;
+}
+
+export type ScholarshipStatus = 'RESEARCHING' | 'PREPARING' | 'APPLIED' | 'AWARDED' | 'REJECTED';
+
+export interface Scholarship {
+  id: string;
+  applicationId: string | null;
+  name: string;
+  provider: string | null;
+  amount: string | null;
+  deadline: string | null;
+  status: ScholarshipStatus;
+  url: string | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+  application: {
+    id: string;
+    status: ApplicationStatus;
+    program: { name: string; university: { name: string } };
+  } | null;
+}
+
+export interface EmailSnippet {
+  id: string;
+  title: string;
+  subject: string;
+  body: string;
+  createdAt: string;
+  updatedAt: string;
 }

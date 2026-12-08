@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { applicationStatusEnum, booleanQuery, optionalDate, optionalText } from './common.js';
+import { checklistItem } from './program.js';
 
 export const createApplicationBody = z.object({
   programId: z.uuid(),
@@ -16,6 +17,8 @@ export const updateApplicationBody = createApplicationBody
   .extend({
     /** Replaces the application's tags with exactly these (all must belong to the user). */
     tagIds: z.array(z.uuid()).max(50).optional(),
+    /** Replaces the relocation & visa checklist. */
+    relocationChecklist: z.array(checklistItem).max(100).optional(),
   });
 
 export const listApplicationsQuery = z.object({

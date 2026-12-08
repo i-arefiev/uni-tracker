@@ -13,6 +13,7 @@ import type { NotificationSettings } from '@/api/types';
 import { useLocation } from 'react-router-dom';
 import { PageHeader } from '@/components/layout/app-layout';
 import { AcademicProfileCard, TestScoresCard } from '@/components/profile-settings';
+import { SnippetsCard } from '@/components/snippets';
 import { Button, buttonClasses } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Field, Input, Select } from '@/components/ui/input';
@@ -57,6 +58,7 @@ export default function SettingsPage() {
               <TestScoresCard scores={profile.data.testScores} />
             </>
           )}
+          <SnippetsCard />
           {settings.data && (
             // Re-mount when the server state changes so the form starts from fresh values.
             <TelegramCard key={settings.data.updatedAt ?? 'new'} settings={settings.data} />

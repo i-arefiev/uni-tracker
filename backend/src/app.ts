@@ -22,8 +22,10 @@ import { commentRoutes, nestedCommentRoutes } from './routes/comments.js';
 import { documentRoutes, nestedDocumentRoutes } from './routes/documents.js';
 import { nestedProgramRoutes, programRoutes } from './routes/programs.js';
 import profileRoutes from './routes/profile.js';
+import scholarshipRoutes from './routes/scholarships.js';
 import searchRoutes from './routes/search.js';
 import settingsRoutes from './routes/settings.js';
+import snippetRoutes from './routes/snippets.js';
 import tagRoutes from './routes/tags.js';
 import universityRoutes from './routes/universities.js';
 import { SecretBox } from './services/crypto.js';
@@ -157,6 +159,8 @@ export async function buildApp({ env, prisma, telegram, logger }: BuildAppOption
         { name: 'tags' },
         { name: 'search' },
         { name: 'profile' },
+        { name: 'scholarships' },
+        { name: 'snippets' },
         { name: 'settings' },
         { name: 'system' },
       ],
@@ -197,6 +201,8 @@ export async function buildApp({ env, prisma, telegram, logger }: BuildAppOption
       await api.register(tagRoutes, { prefix: '/tags' });
       await api.register(searchRoutes, { prefix: '/search' });
       await api.register(profileRoutes, { prefix: '/profile' });
+      await api.register(scholarshipRoutes, { prefix: '/scholarships' });
+      await api.register(snippetRoutes, { prefix: '/snippets' });
     },
     { prefix: '/api' },
   );

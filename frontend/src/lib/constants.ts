@@ -1,4 +1,10 @@
-import type { ApplicationStatus, Degree, DocumentCategory, Priority } from '@/api/types';
+import type {
+  ApplicationStatus,
+  Degree,
+  DocumentCategory,
+  Priority,
+  ScholarshipStatus,
+} from '@/api/types';
 
 export const STATUSES: ApplicationStatus[] = [
   'INTERESTED',
@@ -113,4 +119,23 @@ export const SUBSCORE_PRESETS: Record<string, string[]> = {
   gre: ['Verbal', 'Quantitative', 'Analytical Writing'],
   gmat: ['Quantitative', 'Verbal', 'Data Insights'],
   sat: ['Reading & Writing', 'Math'],
+};
+
+export const SCHOLARSHIP_STATUSES = [
+  'RESEARCHING',
+  'PREPARING',
+  'APPLIED',
+  'AWARDED',
+  'REJECTED',
+] as const satisfies readonly ScholarshipStatus[];
+
+export const SCHOLARSHIP_STATUS_META: Record<
+  ScholarshipStatus,
+  { label: string; className: string }
+> = {
+  RESEARCHING: { label: 'Researching', className: 'bg-zinc-100 text-zinc-700 ring-zinc-200' },
+  PREPARING: { label: 'Preparing', className: 'bg-amber-50 text-amber-800 ring-amber-200' },
+  APPLIED: { label: 'Applied', className: 'bg-sky-50 text-sky-800 ring-sky-200' },
+  AWARDED: { label: 'Awarded', className: 'bg-emerald-50 text-emerald-800 ring-emerald-200' },
+  REJECTED: { label: 'Rejected', className: 'bg-rose-50 text-rose-800 ring-rose-200' },
 };

@@ -83,8 +83,23 @@ Verified: 60 backend tests pass, of which 40 are new. On the running Docker stac
 - [x] Tests: eligibility unit tests (scales, expiry, best score, statuses), profile API (upsert, scores CRUD, isolation), eligibility in responses
 - [x] README, lint/typecheck/build, commit and push
 
-## Phase 4: Scholarships, email snippets, relocation checklist
+## Phase 4: Scholarships, email snippets, relocation checklist (branch `phase-4-scholarships-snippets-relocation`)
 
-- [ ] `Scholarship` tracker page, included in Telegram reminders
-- [ ] `EmailSnippet` with variable substitution and a copy button
-- [ ] `Application.relocationChecklist`, shown when an application reaches `OFFER`
+### Decisions
+
+- **Scholarships:** `Scholarship` stores `name`, `provider`, `amount` (free text, e.g. "€1,200/month", since amounts mix currencies and periods), `deadline`, `status`, `url` and `notes`, plus an optional `applicationId`. The application must belong to the user, and the link is cleared if that application is deleted. Statuses: Researching → Preparing → Applied → Awarded / Rejected.
+- **Scholarships page:** `/scholarships` (navbar tab) has a list sorted by nearest deadline, a status filter, and a create/edit dialog with an optional linked application. Linked scholarships are also listed on the application page.
+- **Reminders:** the hourly job also covers scholarship deadlines. It uses the same intervals, timezone, catch-up and no-duplicate rules (`NotificationLog` with `entityType = SCHOLARSHIP`), and skips Awarded/Rejected. Application and scholarship reminders are sent together, earliest deadline first. Changing a scholarship's deadline, or deleting it, clears its reminder log.
+- **Email snippets:** `EmailSnippet` stores `title`, `subject` and `body`, managed in Settings. On an application page an **Email templates** dialog fills in `{{university}}`, `{{program}}` and `{{coordinator}}`, plus `{{degree}}`, `{{deadline}}`, `{{applicationNumber}}` and `{{name}}`. Placeholders with no value stay visible and are flagged. Each part has a copy button, with a fallback copy method for plain-HTTP self-hosting. If you have no templates, a button adds a few example ones.
+- **Relocation checklist:** `Application.relocationChecklist` is a nullable JSON list of `{ id, title, completed }`. The first time an application reaches `OFFER`, the defaults are saved: Accept the offer, Apostille / legalize documents, Visa appointment, Proof of funds, Health insurance, Housing, Travel, Register address after arrival. An existing Offer application without a checklist gets the defaults on read. The card is shown only while the status is Offer, and the list is kept if the status changes. You can tick, add and remove items.
+
+### Tasks
+
+- [x] Prisma: `Scholarship` (+ status enum), `EmailSnippet`, `Application.relocationChecklist`, migration
+- [x] Scholarships API (`GET/POST /api/scholarships`, `GET/PATCH/DELETE /api/scholarships/:id`, filters `status`, `applicationId`) + reminder log cleanup
+- [x] Reminder job: scholarship deadlines
+- [x] Snippets API (`GET/POST /api/snippets`, `PATCH/DELETE /api/snippets/:id`)
+- [x] Relocation checklist: defaults on OFFER, `relocationChecklist` on application PATCH
+- [x] Frontend: Scholarships page + nav tab, linked scholarships on the application page; snippets card in Settings + template dialog with copy; relocation checklist card
+- [x] Tests: scholarships (CRUD, isolation, foreign application rejected, link cleared on delete), scholarship reminders, snippets CRUD/isolation, relocation defaults
+- [x] README, lint/typecheck/build, commit and push
