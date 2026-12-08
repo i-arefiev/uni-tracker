@@ -1,0 +1,354 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api } from './client';
+import type {
+  Application,
+  ApplicationDetail,
+  ApplicationDocument,
+  ApplicationFilters,
+  ApplicationListItem,
+  ChecklistItem,
+  Comment,
+  DocumentCategory,
+  DocumentFile,
+  Program,
+  ServerConfig,
+  University,
+  UniversityDetail,
+  UniversityListItem,
+  User,
+} from './types';
+
+export const qk = {
+  me: ['me'] as const,
+  config: ['config'] as const,
+  universities: (archived: string) => ['universities', archived] as const,
+  universitiesAll: ['universities'] as const,
+  university: (id: string) => ['university', id] as const,
+  applications: (filters?: ApplicationFilters) => ['applications', filters ?? {}] as const,
+  applicationsAll: ['applications'] as const,
+  application: (id: string) => ['application', id] as const,
+  comments: (applicationId: string) => ['comments', applicationId] as const,
+  documents: (applicationId: string) => ['documents', applicationId] as const,
+};
+
+// ── Auth ─────────────────────────────────────────────────────────────────────
+
+export function useMe() {
+  return useQuery({
+    queryKey: qk.me,
+    queryFn: async () => {
+      try {
+        return (await api<{ user: User }>('/auth/me')).user;
+      } catch {
+        return null;
+      }
+    },
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useServerConfig() {
+  return useQuery({
+    queryKey: qk.config,
+    queryFn: () => api<ServerConfig>('/auth/config'),
+    staleTime: Infinity,
+  });
+}
+
+export function useLogin() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { email: string; password: string }) =>
+      api<{ user: User }>('/auth/login', { method: 'POST', body }),
+    onSuccess: (data) => qc.setQueryData(qk.me, data.user),
+  });
+}
+
+export function useRegister() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { email: string; password: string; name: string }) =>
+      api<{ user: User }>('/auth/register', { method: 'POST', body }),
+    onSuccess: (data) => qc.setQueryData(qk.me, data.user),
+  });
+}
+
+export function useLogout() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<void>('/auth/logout', { method: 'POST' }),
+    onSettled: () => {
+      qc.clear();
+      qc.setQueryData(qk.me, null);
+    },
+  });
+}
+
+// ── Universities ─────────────────────────────────────────────────────────────
+
+export type UniversityInput = Partial<
+  Pick<
+    University,
+    'name' | 'country' | 'city' | 'websiteUrl' | 'portalUrl' | 'priority' | 'notes' | 'isArchived'
+  >
+>;
+
+export function useUniversities(archived: 'true' | 'false' | 'all' = 'false') {
+  return useQuery({
+    queryKey: qk.universities(archived),
+    queryFn: () => api<UniversityListItem[]>('/universities', { query: { archived } }),
+  });
+}
+
+export function useUniversity(id: string) {
+  return useQuery({
+    queryKey: qk.university(id),
+    queryFn: () => api<UniversityDetail>(`/universities/${id}`),
+    enabled: Boolean(id),
+  });
+}
+
+function useInvalidateAll() {
+  const qc = useQueryClient();
+  return () => {
+    void qc.invalidateQueries({ queryKey: qk.universitiesAll });
+    void qc.invalidateQueries({ queryKey: qk.applicationsAll });
+    void qc.invalidateQueries({ queryKey: ['university'] });
+    void qc.invalidateQueries({ queryKey: ['application'] });
+  };
+}
+
+export function useCreateUniversity() {
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: (body: UniversityInput) =>
+      api<University>('/universities', { method: 'POST', body }),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateUniversity(id: string) {
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: (body: UniversityInput) =>
+      api<University>(`/universities/${id}`, { method: 'PATCH', body }),
+    onSuccess: invalidate,
+  });
+}
+
+export function useArchiveUniversity() {
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: ({ id, archived }: { id: string; archived: boolean }) =>
+      api<University>(`/universities/${id}/${archived ? 'archive' : 'unarchive'}`, {
+        method: 'POST',
+      }),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteUniversity() {
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: (id: string) => api<void>(`/universities/${id}`, { method: 'DELETE' }),
+    onSuccess: invalidate,
+  });
+}
+
+// ── Programs ─────────────────────────────────────────────────────────────────
+
+export type ProgramInput = Partial<
+  Omit<Program, 'id' | 'universityId' | 'createdAt' | 'updatedAt' | 'requiredDocs'>
+> & { requiredDocs?: Array<Partial<ChecklistItem> & { title: string }> };
+
+export function useCreateProgram(universityId: string) {
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: (body: ProgramInput) =>
+      api<Program>(`/universities/${universityId}/programs`, { method: 'POST', body }),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateProgram() {
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: ({ id, ...body }: ProgramInput & { id: string }) =>
+      api<Program>(`/programs/${id}`, { method: 'PATCH', body }),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteProgram() {
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: (id: string) => api<void>(`/programs/${id}`, { method: 'DELETE' }),
+    onSuccess: invalidate,
+  });
+}
+
+// ── Applications ─────────────────────────────────────────────────────────────
+
+export type ApplicationInput = Partial<
+  Pick<
+    Application,
+    'status' | 'appliedAt' | 'applicationNumber' | 'coordinatorContact' | 'resultNotes'
+  >
+>;
+
+export function useApplications(filters: ApplicationFilters) {
+  return useQuery({
+    queryKey: qk.applications(filters),
+    queryFn: () =>
+      api<ApplicationListItem[]>('/applications', {
+        query: {
+          status: filters.status,
+          country: filters.country,
+          q: filters.q,
+          includeArchived: filters.includeArchived || undefined,
+          sort: filters.sort,
+        },
+      }),
+    placeholderData: (prev) => prev,
+  });
+}
+
+export function useApplication(id: string) {
+  return useQuery({
+    queryKey: qk.application(id),
+    queryFn: () => api<ApplicationDetail>(`/applications/${id}`),
+  });
+}
+
+export function useCreateApplication() {
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: (body: ApplicationInput & { programId: string }) =>
+      api<Application>('/applications', { method: 'POST', body }),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateApplication() {
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: ({ id, ...body }: ApplicationInput & { id: string }) =>
+      api<Application>(`/applications/${id}`, { method: 'PATCH', body }),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteApplication() {
+  const invalidate = useInvalidateAll();
+  return useMutation({
+    mutationFn: (id: string) => api<void>(`/applications/${id}`, { method: 'DELETE' }),
+    onSuccess: invalidate,
+  });
+}
+
+// ── Comments & documents ─────────────────────────────────────────────────────
+
+export function useComments(applicationId: string) {
+  return useQuery({
+    queryKey: qk.comments(applicationId),
+    queryFn: () => api<Comment[]>(`/applications/${applicationId}/comments`),
+  });
+}
+
+export function useDocuments(applicationId: string) {
+  return useQuery({
+    queryKey: qk.documents(applicationId),
+    queryFn: () => api<ApplicationDocument[]>(`/applications/${applicationId}/documents`),
+  });
+}
+
+function useInvalidateActivity(applicationId: string) {
+  const qc = useQueryClient();
+  return () => {
+    void qc.invalidateQueries({ queryKey: qk.comments(applicationId) });
+    void qc.invalidateQueries({ queryKey: qk.documents(applicationId) });
+    void qc.invalidateQueries({ queryKey: qk.application(applicationId) });
+    void qc.invalidateQueries({ queryKey: qk.applicationsAll });
+  };
+}
+
+export function useCreateComment(applicationId: string) {
+  const invalidate = useInvalidateActivity(applicationId);
+  return useMutation({
+    mutationFn: ({
+      content,
+      files,
+      category,
+    }: {
+      content: string;
+      files: File[];
+      category: DocumentCategory;
+    }) => {
+      if (files.length === 0) {
+        return api<Comment>(`/applications/${applicationId}/comments`, {
+          method: 'POST',
+          body: { content },
+        });
+      }
+      const form = new FormData();
+      form.append('content', content);
+      form.append('category', category);
+      files.forEach((file) => form.append('files', file, file.name));
+      return api<Comment>(`/applications/${applicationId}/comments`, {
+        method: 'POST',
+        body: form,
+      });
+    },
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateComment(applicationId: string) {
+  const invalidate = useInvalidateActivity(applicationId);
+  return useMutation({
+    mutationFn: ({ id, content }: { id: string; content: string }) =>
+      api<Comment>(`/comments/${id}`, { method: 'PATCH', body: { content } }),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteComment(applicationId: string) {
+  const invalidate = useInvalidateActivity(applicationId);
+  return useMutation({
+    mutationFn: (id: string) => api<void>(`/comments/${id}`, { method: 'DELETE' }),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUploadDocuments(applicationId: string) {
+  const invalidate = useInvalidateActivity(applicationId);
+  return useMutation({
+    mutationFn: ({ files, category }: { files: File[]; category: DocumentCategory }) => {
+      const form = new FormData();
+      form.append('category', category);
+      files.forEach((file) => form.append('files', file, file.name));
+      return api<DocumentFile[]>(`/applications/${applicationId}/documents`, {
+        method: 'POST',
+        body: form,
+      });
+    },
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateDocument(applicationId: string) {
+  const invalidate = useInvalidateActivity(applicationId);
+  return useMutation({
+    mutationFn: ({ id, category }: { id: string; category: DocumentCategory }) =>
+      api<DocumentFile>(`/documents/${id}`, { method: 'PATCH', body: { category } }),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteDocument(applicationId: string) {
+  const invalidate = useInvalidateActivity(applicationId);
+  return useMutation({
+    mutationFn: (id: string) => api<void>(`/documents/${id}`, { method: 'DELETE' }),
+    onSuccess: invalidate,
+  });
+}

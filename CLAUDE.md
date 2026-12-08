@@ -1,0 +1,1 @@
+Read and strictly follow `AGENTS.md`, `SPEC.md`, and `PROGRESS.md` before making any changes.

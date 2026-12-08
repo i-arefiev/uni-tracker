@@ -1,0 +1,87 @@
+import { randomUUID } from 'node:crypto';
+import { buildApp, type App } from '../src/app.js';
+import { loadEnv } from '../src/config/env.js';
+
+export async function createTestApp(): Promise<App> {
+  const app = await buildApp({ env: loadEnv(), logger: false });
+  await app.ready();
+  return app;
+}
+
+export interface TestUser {
+  id: string;
+  email: string;
+  cookie: string;
+  token: string;
+}
+
+/** Registers a fresh user and returns its auth cookie. */
+export async function registerUser(app: App, name = 'Test User'): Promise<TestUser> {
+  const email = `user-${randomUUID()}@example.com`;
+  const res = await app.inject({
+    method: 'POST',
+    url: '/api/auth/register',
+    payload: { email, password: 'correct-horse-battery', name },
+  });
+  if (res.statusCode !== 201) throw new Error(`register failed: ${res.body}`);
+  const cookie = res.cookies.find((c) => c.name === 'unitracker_token');
+  if (!cookie) throw new Error('no auth cookie');
+  const body = res.json<{ user: { id: string }; token: string }>();
+  return { id: body.user.id, email, cookie: `unitracker_token=${cookie.value}`, token: body.token };
+}
+
+export interface UploadFile {
+  name: string;
+  type: string;
+  content: Buffer | string;
+}
+
+/** Encodes fields and files as a multipart/form-data payload for `app.inject`. */
+export async function multipart(fields: Record<string, string>, files: UploadFile[] = []) {
+  const form = new FormData();
+  for (const [key, value] of Object.entries(fields)) form.append(key, value);
+  for (const file of files) {
+    const data = typeof file.content === 'string' ? Buffer.from(file.content) : file.content;
+    form.append('files', new Blob([new Uint8Array(data)], { type: file.type }), file.name);
+  }
+  const request = new Request('http://localhost/', { method: 'POST', body: form });
+  return {
+    payload: Buffer.from(await request.arrayBuffer()),
+    headers: { 'content-type': request.headers.get('content-type')! },
+  };
+}
+
+export const samplePdf = () =>
+  Buffer.from('%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n');
+
+export const samplePng = () =>
+  Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+    'base64',
+  );
+
+/** Creates university → program → application and returns their ids. */
+export async function createApplicationFixture(app: App, user: TestUser) {
+  const uni = await app.inject({
+    method: 'POST',
+    url: '/api/universities',
+    headers: { cookie: user.cookie },
+    payload: { name: 'TU Munich', country: 'Germany', city: 'Munich' },
+  });
+  const universityId = uni.json<{ id: string }>().id;
+  const prog = await app.inject({
+    method: 'POST',
+    url: `/api/universities/${universityId}/programs`,
+    headers: { cookie: user.cookie },
+    payload: { name: 'MSc Informatics', degree: 'MASTER', deadline: '2099-05-31' },
+  });
+  const programId = prog.json<{ id: string }>().id;
+  const appRes = await app.inject({
+    method: 'POST',
+    url: '/api/applications',
+    headers: { cookie: user.cookie },
+    payload: { programId },
+  });
+  const applicationId = appRes.json<{ id: string }>().id;
+  return { universityId, programId, applicationId };
+}
